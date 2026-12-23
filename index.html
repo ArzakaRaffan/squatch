@@ -179,7 +179,7 @@ h1{grid-row:auto;order:0;font-size:14.3vw}#stage>section,#stage.start #start{ord
 <script src="dots.js"></script>
 <script>
 {
-const ROUNDS = 7, SECONDS = 25, OWN = 2, SAME_KIND = 2;
+const ROUNDS = 7, SECONDS = 25, OWN = 2, SAME_KIND = 2, HARD = 3;
 const TASTER = 'c-hotdrink';
 const DAY_MS = 86400000, FIRST_DAY = Date.UTC(2026, 11, 23), HIDDEN_DAYS = 7;
 const GIVE_UP_MS = 15000, SLOW_MS = 400;
@@ -271,15 +271,19 @@ function drawMix(pool) {
   }
   return picked.filter(Boolean).map(q => q.id);
 }
+// Paling banyak HARD soal buat fans per game, sisanya bisa dijawab siapa aja
+const notTooHard = (q, picked) => q.easy || picked.filter(other => !other.easy).length < HARD;
 function drawQuestions(cat, pool) {
   if (cat === 'all') return drawMix(pool.filter(q => q.easy));
   const fresh = freshFirst(pool.filter(q => q.cat === cat));
   const unseen = fresh.filter(q => !saved.seen.includes(q.id));
   const picked = unseen.filter(q => !q.pack).slice(0, OWN);
   for (const q of unseen) {
-    if (picked.length < ROUNDS && q.pack && picked.filter(other => kindOf(other) === kindOf(q)).length < SAME_KIND) picked.push(q);
+    if (picked.length < ROUNDS && q.pack && notTooHard(q, picked) && picked.filter(other => kindOf(other) === kindOf(q)).length < SAME_KIND) picked.push(q);
   }
-  picked.push(...fresh.filter(q => !picked.includes(q)).slice(0, ROUNDS - picked.length));
+  for (const q of fresh) {
+    if (picked.length < ROUNDS && !picked.includes(q) && notTooHard(q, picked)) picked.push(q);
+  }
   // Soal pembukanya yang gampang
   const order = shuffle(picked), opener = order.findIndex(q => q.easy);
   if (opener > 0) order.unshift(...order.splice(opener, 1));
