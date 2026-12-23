@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squatch</title>
+<meta name="claude:search" content="Squatch is a replayable trivia game similar to Krillion and TopBinz. Play the Daily, seven questions that are the same for everyone that day, or unlimited games by category. Each game has seven timed questions with many correct answers, and rarer answers score more: Pigeon, Fox, Owl, Narwhal, Snow Leopard, then Squatch. Categories cover football, basketball, music, geography, history, world culture, general knowledge and words. Drawn in living halftone dots.">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Hanken+Grotesk:wght@500;700;900&display=swap">
+<style>
+:root{--ink:#14110f;--on:#ff6b2c;--paper:#fff7ea}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}html{overflow-x:clip}
+body{position:relative;min-height:100%;margin:0;background:#ff6b2c;color:var(--ink);font:500 17px/1.45 "Hanken Grotesk",Verdana,sans-serif;overflow-x:clip}
+#sky{position:absolute;inset:0;z-index:1;overflow:clip;pointer-events:none}#dots{position:absolute;top:0;left:0}
+main{display:grid;grid-template-rows:auto 1fr auto;gap:clamp(8px,1.6vh,18px);min-height:100vh;min-height:100dvh;max-width:1360px;margin:auto;padding:clamp(12px,2vh,22px) clamp(16px,3vw,44px)}
+h1,h2,h3,p,ol{margin:0;padding:0}[hidden]{display:none!important}
+.dela,h1{font-family:"Dela Gothic One",Impact,sans-serif;font-weight:400;line-height:.95}
+header{position:relative;z-index:2;grid-row:1;display:flex;justify-content:space-between;align-items:center;gap:16px;font-weight:700;min-height:36px}
+#brand{min-height:44px;padding:0;border:0;border-radius:4px;background:none;color:var(--ink);font:400 22px/1 "Dela Gothic One",Impact,sans-serif;text-transform:uppercase;white-space:nowrap}#brand.sure{font-size:16px;text-transform:none}#status{text-align:right}
+h1{grid-column:1/-1;grid-row:1;font-size:min(14.4vw,198px);line-height:.86;margin-left:-.05em;color:var(--paper);text-transform:uppercase;white-space:nowrap}
+#stage{grid-row:2;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0 clamp(20px,4vw,64px);align-items:center}
+#stage.start{grid-template-rows:auto 1fr;align-items:start}
+#art{grid-column:2;height:min(68vh,600px)}
+#stage.start>#art{grid-row:1/3;height:min(78vh,700px);align-self:end}
+#stage.start #start{grid-row:2;grid-column:1;padding-top:clamp(26px,6vh,64px)}
+#stage>section{grid-column:1;grid-row:1;position:relative;z-index:2}
+#stage:not(.start) #art{grid-row:1}
+h2{font-size:clamp(28px,3.7vw,50px);font-weight:900;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+.lead{max-width:52ch;text-wrap:pretty;margin:10px 0 clamp(10px,2.4vh,24px);font-size:18px}
+button{font:700 17px/1.2 "Hanken Grotesk",Verdana,sans-serif;min-height:50px;padding:12px 22px;border:2px solid var(--ink);border-radius:99px;background:var(--ink);color:var(--on);cursor:pointer;transition:transform .15s,background-color .15s,color .15s}
+button:disabled{opacity:.55;cursor:default}button:enabled:hover{transform:scale(1.04)}button:active{transform:scale(.97)}
+.plain{background:transparent;color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+#today{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:clamp(12px,2.6vh,26px)}
+#daily{font-size:22px;min-height:60px;padding:14px 30px}
+#deal{flex:1 1 180px;max-width:34ch;line-height:1.3}
+#free{font-weight:700;margin-bottom:8px}
+#copied{font-weight:700;margin-top:10px;overflow-wrap:anywhere;white-space:pre-line}#copied:empty{display:none}
+#cats{display:flex;flex-wrap:wrap;gap:8px;max-width:620px}
+#cats button{background:transparent;color:var(--ink);font-size:18px;min-height:46px;padding:9px 18px}
+#cats button:hover,#cats button:focus-visible{background:var(--ink);color:var(--on)}
+#cats small{font:inherit;margin-left:8px}
+#ladder,#frames{grid-row:3;position:relative;z-index:2;display:grid;gap:clamp(6px,1.4vw,20px);border-top:2px solid var(--ink);padding-top:10px}
+#ladder{grid-template-columns:repeat(6,minmax(0,1fr));list-style:none}
+#ladder li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center;font-weight:700;line-height:1.15;opacity:.75;transition:opacity .4s}
+#ladder li.now{opacity:1}#ladder li.now i{animation:pop .5s cubic-bezier(.2,1.8,.4,1)}
+#ladder i{grid-row:1/3;width:46px;height:42px}
+#ladder span{font-weight:500}
+#frames{grid-template-columns:repeat(7,minmax(0,1fr))}
+#frames div{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}
+#frames i{width:44px;height:40px}#frames .wait{opacity:.7}#frames .new i{animation:pop .5s .25s cubic-bezier(.2,1.8,.4,1) backwards}
+.beast{display:block;background:currentColor;-webkit-mask:var(--shape) center/contain no-repeat;mask:var(--shape) center/contain no-repeat}
+#time{display:grid;grid-template-columns:minmax(0,1fr) 2ch;gap:14px;align-items:center;margin-bottom:clamp(8px,2.4vh,20px);font-weight:900;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums;text-align:right}
+#clock{height:12px;border-radius:9px;background:color-mix(in srgb,var(--ink) 18%,transparent);overflow:hidden}
+#clock i{display:block;height:100%;border-radius:9px;background:var(--ink);transform-origin:left}
+#clock.late i{background:#ff2a1a}
+#question span{display:inline-block;animation:rise .55s cubic-bezier(.2,1.3,.4,1) backwards}
+#note{margin-top:10px;font-size:18px}
+form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:clamp(14px,3vh,28px)}
+input{font:700 clamp(20px,2.4vw,30px)/1.2 "Hanken Grotesk",Verdana,sans-serif;height:56px;padding:0 2px;border:0;border-bottom:4px solid var(--ink);border-radius:0;background:transparent;color:inherit}
+input:focus-visible{outline:0;border-bottom-width:7px}
+input::placeholder{color:inherit;opacity:.75}
+#hint{overflow-wrap:anywhere;min-height:26px;font-weight:700;margin-top:12px}
+#skip{min-height:44px;padding:8px 0;border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.shake{animation:shake .35s}
+#fixed{overflow-wrap:anywhere}#total:focus{outline:0}
+#answer{font-size:clamp(20px,2.2vw,28px);letter-spacing:0}
+#beast{font-size:clamp(44px,6.6vw,104px);line-height:1.1;margin:4px 0 14px;transform-origin:left;animation:stamp .5s cubic-bezier(.2,1.5,.4,1) backwards}
+#price{font-size:clamp(28px,3.4vw,46px)}
+#quip{font-size:20px;margin-top:8px}
+#next{margin-top:clamp(16px,3vh,28px)}
+#end{align-self:start}
+#catalogue{list-style:none;margin-top:18px;border-bottom:2px solid var(--ink)}
+#catalogue summary{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:10px 0;border-top:2px solid var(--ink);cursor:pointer;font-weight:700;list-style:none}
+#catalogue summary::-webkit-details-marker{display:none}
+#catalogue i{grid-row:1/3;height:36px}
+#catalogue summary span{grid-column:2/-1;font-weight:500;font-size:16px}
+#catalogue div{padding:4px 0 22px 54px}
+#catalogue ol{list-style:none}
+#catalogue ol li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:7px 10px;font-size:17px;animation:none}
+#catalogue ol li+li{border-top:1px solid color-mix(in srgb,var(--ink) 28%,transparent)}
+#catalogue ol i{grid-row:auto;height:24px}
+#catalogue ol b{font-weight:500;overflow-wrap:anywhere}
+#catalogue ol em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+#catalogue ol .yours{background:var(--ink);color:var(--on);border-radius:6px}
+#catalogue ol .yours b{font-weight:700}
+#catalogue div p{padding:10px 10px 0;font-size:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.quake{animation:shake .5s 2}
+@keyframes rise{from{opacity:0;transform:translateY(.9em) rotate(5deg)}}
+@keyframes stamp{from{opacity:0;transform:scale(1.7) rotate(-5deg)}}
+@keyframes pop{from{transform:scale(0) rotate(-40deg)}}
+@keyframes shake{20%{transform:translateX(-12px)}45%{transform:translateX(10px)}70%{transform:translateX(-6px)}}
+.letter{display:inline-block}.letter.drop{animation:drop .8s cubic-bezier(.2,1.5,.4,1) backwards}.letter.hop{animation:hop .6s cubic-bezier(.3,1.6,.5,1)}
+#tour{position:relative;margin-top:clamp(20px,5vh,56px)}
+#ticker{position:relative;z-index:2;background:var(--ink);color:var(--on);padding:14px 0;overflow:hidden;transform:rotate(-1.2deg) scale(1.02);font:900 clamp(18px,2vw,26px)/1.5 "Hanken Grotesk",Verdana,sans-serif}
+#ticker p{width:max-content;white-space:nowrap;animation:run 90s linear infinite}#ticker p+p{animation-direction:reverse}
+#ticker span{padding-right:44px}
+.stop{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,64px);align-items:center;min-height:100vh;max-width:1360px;margin:auto;padding:clamp(28px,7vh,80px) clamp(16px,3vw,44px)}
+.stop:nth-of-type(even){grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}.stop:nth-of-type(even) .slot{order:-1}
+.stop>div:first-child{position:relative;z-index:2}
+.stop h2{font-size:clamp(34px,5vw,68px)}.stop.on h2{animation:nudge .7s cubic-bezier(.2,1.5,.4,1)}
+.slot{height:min(74vh,640px)}.slot #art,#stage.start .slot #art{height:100%}
+#verdict{min-height:150px;margin-top:18px}#verdict .dela{font-size:clamp(38px,5vw,76px);line-height:1.1;transform-origin:left;animation:stamp .5s cubic-bezier(.2,1.5,.4,1)}
+#verdict p{font-size:20px}
+#beasts button,#fields button{display:grid;align-items:center;gap:0 16px;width:100%;padding:8px 0;border:0;border-top:2px solid var(--ink);border-radius:0;background:none;color:var(--ink);text-align:left;font-weight:500}
+#beasts button:last-child,#fields button:last-child{border-bottom:2px solid var(--ink)}
+#beasts button{grid-template-columns:44px minmax(0,1fr) auto}#fields button{grid-template-columns:minmax(0,1fr) auto}
+#beasts b,#fields b{font:400 clamp(20px,2.2vw,30px)/1.2 "Dela Gothic One",Impact,sans-serif;transition:transform .3s cubic-bezier(.2,1.5,.4,1)}
+#beasts i{height:36px;transition:transform .3s cubic-bezier(.2,1.8,.4,1)}
+#beasts .now b,#fields .now b{transform:translateX(12px)}#beasts .now i{transform:scale(1.25) rotate(-8deg)}
+#beasts span,#fields span{grid-column:1/-1;font-size:16px}#beasts span{grid-column:2/-1}
+#fields button{padding:clamp(4px,.8vh,9px) 0}#fields b{font-size:clamp(19px,min(2vw,3.2vh),28px)}
+#beasts em,#fields em{font-style:normal;font-weight:700}
+#beasts button:enabled:hover,#fields button:enabled:hover{transform:none}
+#countdown{font-size:clamp(46px,7.6vw,112px);line-height:1.1;font-variant-numeric:tabular-nums;margin-bottom:20px}
+#chain{font-weight:700;font-size:20px;margin-bottom:16px}#chain:empty{display:none}
+#source{margin-top:26px;font-size:16px;max-width:46ch}
+#catalogue li{animation:rise .5s cubic-bezier(.2,1.3,.4,1) backwards}
+@keyframes drop{from{opacity:0;transform:translateY(-.9em) rotate(-14deg)}}
+@keyframes hop{35%{transform:translateY(-.2em) rotate(6deg)}}
+@keyframes nudge{from{transform:translateY(.35em) rotate(-1.5deg)}}
+@keyframes run{to{transform:translateX(-50%)}}
+@media(max-width:760px){
+.stop,.stop:nth-of-type(even){grid-template-columns:minmax(0,1fr);align-content:center;gap:14px;min-height:0;padding-block:44px}.stop .slot{order:-1;height:34vh}#verdict{min-height:120px}#ticker{padding:10px 0}
+#stage,#stage.start{grid-template-columns:minmax(0,1fr);grid-template-rows:none;align-content:start;gap:10px}
+#stage #art,#stage.start #art,#stage:not(.start) #art{grid-column:1;grid-row:auto;height:29vh;order:1}
+h1{grid-row:auto;order:0;font-size:14.3vw}#stage>section,#stage.start #start{order:2;grid-row:auto;padding-top:0}#stage.start #art{margin-top:-8vw;height:32vh}
+#stage.end #art{height:20vh}#stage.play:not(.start) #art{height:20vh}.lead{font-size:16px}#cats{gap:7px}#cats button{font-size:16px;min-height:44px;padding:8px 14px}
+#ladder,#frames{gap:6px}#ladder li{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;font-size:13px}#ladder i{grid-row:auto;width:34px;height:32px}#ladder span{display:none}
+#frames div{flex-direction:column;gap:2px;font-size:15px}#frames i{width:100%;height:30px}}
+@media(max-width:350px){form{grid-template-columns:minmax(0,1fr)}}
+@media(max-height:480px) and (min-width:761px){h1{font-size:min(11vw,110px)}#stage.start #start{padding-top:20px}h2{font-size:30px}#beast{font-size:52px}form{margin-top:6px}}
+@media(prefers-reduced-motion:reduce){#ticker p{white-space:normal;width:auto;max-height:3em;overflow:hidden;padding:0 16px}*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><button id="brand">Squatch</button><span id="status"></span></header>
+<div id="stage"><h1 id="title" aria-label="Squatch"></h1><div id="art"></div>
+<section id="start"><h2>Everyone says pigeon.</h2>
+<p class="lead">Seven questions, 25 seconds each, loads of right answers. The rarer yours is, the rarer the creature you spot.</p>
+<div id="today"><button id="daily"></button><p id="deal"></p></div>
+<p id="free">Or play as many as you like</p><div id="cats"></div></section>
+<section id="play" hidden><div id="time" aria-hidden="true"><div id="clock"><i></i></div><span id="seconds"></span></div><h2 id="question"></h2><p id="note"></p>
+<form id="bid"><input id="guess" aria-label="Your answer" placeholder="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
+<p id="hint" role="status"></p><button type="button" id="skip">Skip this one</button></section>
+<section id="result" hidden><div aria-live="polite"><h2 id="answer"></h2><p id="fixed"></p><p class="dela" id="beast"></p><p class="dela" id="price"></p><p id="quip"></p></div><button id="next">Next question</button></section>
+<section id="end" hidden><h2 id="total" tabindex="-1"></h2><p id="best"></p><div class="row"><button id="again">Play again</button><button id="change" class="plain">Change category</button></div><p id="copied" role="status"></p><ol id="catalogue"></ol></section></div>
+<ol id="ladder" aria-label="Creatures, from common to rare"></ol>
+<div id="frames" hidden></div>
+</main>
+<div id="tour">
+<div id="ticker" aria-hidden="true"><p></p><p></p></div>
+<section class="stop" id="try"><div><h2>Go on. Name a hot drink.</h2><p class="lead">Coffee counts. So does anything they drink where you grew up.</p>
+<form id="taste"><input id="sip" aria-label="Name a hot drink" placeholder="Your drink" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
+<div id="verdict" role="status"></div></div><div class="slot"></div></section>
+<section class="stop" id="guide"><div><h2>Six things live out there</h2><p class="lead">On a long list of answers, no more than twelve are worth a Squatch. The game keeps count of what you have spotted.</p><div id="beasts"></div></div><div class="slot"></div></section>
+<section class="stop" id="patches"><div><h2 id="size"></h2><p class="lead">Pick one and go again as often as you like. A question you have seen waits until the rest have had a turn.</p><div id="fields"></div></div><div class="slot"></div></section>
+<section class="stop" id="tomorrow"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="dela" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing.</p></div><div class="slot"></div></section>
+</div>
+<div id="sky" aria-hidden="true"><canvas id="dots"></canvas></div>
+<script src="questions.js"></script>
+<script src="daily.js"></script>
+<script src="match.js"></script>
+<script src="dots.js"></script>
+<script>
+{
+const ROUNDS = 7, SECONDS = 25, OWN = 2, SAME_KIND = 2;
+const TASTER = 'c-hotdrink';
+const DAY_MS = 86400000, FIRST_DAY = Date.UTC(2026, 11, 23), HIDDEN_DAYS = 7;
+const PRICES = [10, 20, 40, 60, 80, 100];
+const BEASTS = [
+  { name: 'Pigeon', img: 'pigeon', quip: 'Everyone says that one.' },
+  { name: 'Fox', img: 'fox', quip: 'Seen a few of those by the bins.' },
+  { name: 'Owl', img: 'owl', quip: 'You stayed up late for that.' },
+  { name: 'Narwhal', img: 'narwhal', quip: 'Wait, those are real?' },
+  { name: 'Snow Leopard', img: 'leopard', quip: 'Most people never see one.' },
+  { name: 'Squatch', img: 'squatch', quip: 'Nobody will believe you.' },
+];
+const NOTHING = { name: 'Just trees', img: 'trees', quip: 'Something was in there, though.' };
+const DARK = '#14110f';
+const CATS = {
+  all: { name: 'Everything', color: '#ff6b2c', img: 'squatch' },
+  football: { name: 'Football', color: '#4fd47a', img: 'football' },
+  basketball: { name: 'Basketball', color: '#c3a5ff', img: 'hoop' },
+  music: { name: 'Music', color: '#cdef4b', img: 'vinyl' },
+  geography: { name: 'Geography', color: '#82c4ff', img: 'globe' },
+  history: { name: 'History', color: '#ffcb45', img: 'ship' },
+  culture: { name: 'World culture', color: '#ff9fc0', img: 'dragon' },
+  general: { name: 'General knowledge', color: '#5fe0d3', img: 'atom' },
+  words: { name: 'Words', color: '#f3e3c3', img: 'letters' },
+};
+const $ = id => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const byId = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
+Match.prepare(QUESTIONS.filter(q => q.a), COUNTRY_NAMES);
+
+// Daily ganti tengah malem ikut jam pemain. Kalo kalendernya abis, balik ke baris pertama.
+function dayNumber() {
+  const now = new Date();
+  return Math.max(1, Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - FIRST_DAY) / DAY_MS) + 1);
+}
+const dailyIds = day => DAILY[(day - 1) % DAILY.length];
+
+// Storage bisa diblok browser; game tetep jalan, cuma rekornya ga kesimpen
+const saved = { seen: [], best: {}, daily: null, streak: { count: 0, day: 0 }, spotted: PRICES.map(() => 0) };
+try {
+  const stored = JSON.parse(localStorage.getItem('odd-lot'));
+  if (Array.isArray(stored?.seen)) saved.seen = stored.seen.map(id => String(id).split(':')[0]).filter(id => byId[id]);
+  for (const cat in CATS) if (stored?.best?.[cat] > 0) saved.best[cat] = stored.best[cat];
+  if (stored?.spotted?.length === PRICES.length && stored.spotted.every(times => times >= 0)) saved.spotted = stored.spotted;
+  if (validDaily(stored?.daily)) saved.daily = stored.daily;
+  if (stored?.streak?.count > 0 && stored.streak.day > 0) saved.streak = stored.streak;
+  // Daily yang udah tamat sebelum ada streak tetep keitung hari pertama
+  else if (saved.daily?.sales.length === ROUNDS) saved.streak = { count: 1, day: saved.daily.day };
+} catch (e) { console.warn('Storage blocked', e); }
+function validDaily(daily) {
+  return daily?.day > 0 && Number.isFinite(daily.opened) && Array.isArray(daily.sales) && daily.sales.length <= ROUNDS
+    && daily.sales.every((sale, i) => sale?.id === dailyIds(daily.day)[i] && typeof sale.name === 'string' && [0, ...PRICES].includes(sale.price));
+}
+function save() {
+  try { localStorage.setItem('odd-lot', JSON.stringify(saved)); } catch (e) { console.warn('Storage blocked', e); }
+}
+
+let game = { screen: 'start', cat: 'all', ids: [], sales: [], left: SECONDS };
+let deadline = 0, ticker = 0, counter = 0, parade = 0, leaving = 0, starting = false, ground = 'all', place = 'stage';
+
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+// Yang belum pernah keluar didahuluin. Kalo udah abis, tujuh yang terakhir diistirahatin dan sisanya diacak.
+function freshFirst(pool) {
+  const unseen = shuffle(pool.filter(q => !saved.seen.includes(q.id)));
+  const old = pool.filter(q => saved.seen.includes(q.id)).sort((a, b) => saved.seen.lastIndexOf(a.id) - saved.seen.lastIndexOf(b.id));
+  const resting = old.splice(Math.max(0, old.length - ROUNDS));
+  return [...unseen, ...shuffle(old), ...resting];
+}
+
+// Everything dapet tujuh soal dari tujuh kategori yang beda. Kategori lain dicampur, biar ga tujuh kali "pemain klub X" terus.
+const kindOf = q => q.id.split('-')[0];
+function drawQuestions(cat, pool) {
+  // Words ga punya soal cadangan, jadi dilewat kalo packs/ gagal diambil
+  const ready = Object.keys(CATS).filter(name => pool.some(q => q.cat === name));
+  if (cat === 'all') return shuffle(ready).slice(0, ROUNDS).map(name => freshFirst(pool.filter(q => q.cat === name))[0].id);
+  const fresh = freshFirst(pool.filter(q => q.cat === cat));
+  const unseen = fresh.filter(q => !saved.seen.includes(q.id));
+  const picked = unseen.filter(q => !q.pack).slice(0, OWN);
+  for (const q of unseen) {
+    if (picked.length < ROUNDS && q.pack && picked.filter(other => kindOf(other) === kindOf(q)).length < SAME_KIND) picked.push(q);
+  }
+  picked.push(...fresh.filter(q => !picked.includes(q)).slice(0, ROUNDS - picked.length));
+  return shuffle(picked.map(q => q.id));
+}
+
+// Jawaban soal dari packs/ baru diambil pas soalnya kepilih, biar halamannya tetep enteng
+async function loadAnswers(ids) {
+  const waiting = ids.map(id => byId[id]).filter(q => !q.names);
+  await Promise.all([...new Set(waiting.map(q => q.pack))].map(async pack => {
+    const reply = await fetch(`packs/${pack}.json`);
+    if (!reply.ok) throw new Error(`Pack ${pack} ${reply.status}`);
+    const answers = await reply.json();
+    for (const q of waiting.filter(q => q.pack === pack)) { q.a = answers[q.id]; Match.index(q); }
+  }));
+}
+
+const totalOf = sales => sales.reduce((sum, sale) => sum + sale.price, 0);
+const beastOf = price => price ? BEASTS[PRICES.indexOf(price)] : NOTHING;
+const shape = beast => `<i class="beast" style="--shape:url(img/${beast.img}.svg)"></i>`;
+const safe = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const wantsDark = () => {
+  const theme = document.documentElement.dataset.theme;
+  return theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+};
+
+// Squatch ngebalik terang dan gelap, biar momennya beda sendiri
+function paintGround(cat, flip = false) {
+  ground = cat;
+  const color = CATS[cat].color, dark = wantsDark() !== flip, root = document.documentElement;
+  root.style.colorScheme = dark ? 'dark' : 'light';
+  root.style.setProperty('--ink', dark ? '#fff7ea' : DARK);
+  root.style.setProperty('--on', dark ? DARK : color);
+  Dots.colors({ ink: dark ? color : DARK, accent: cat === 'all' ? '#fff7ea' : '#ff2a1a', dark, backing: game.screen === 'start' && place === 'stage' ? (dark ? DARK : color) : null });
+  Dots.flood(dark ? DARK : color);
+}
+
+function settle() {
+  clearTimeout(leaving);
+  $('brand').textContent = 'Squatch';
+  $('brand').className = '';
+}
+
+// Tombol yang baru muncul dikunci sebentar, biar ketukan dobel ga ngelewatin layar
+function wake(button) {
+  button.disabled = true;
+  setTimeout(() => { button.disabled = false; button.focus({ preventScroll: true }); }, 350);
+}
+
+function show(screen) {
+  game.screen = screen;
+  for (const id of ['start', 'play', 'result', 'end']) $(id).hidden = id !== screen;
+  $('stage').className = screen;
+  $('title').hidden = $('ladder').hidden = $('tour').hidden = screen !== 'start';
+  moveArt('stage');
+  $('brand').parentElement.hidden = screen === 'start';
+  settle();
+  $('frames').hidden = screen === 'start' || screen === 'end';
+  $('status').textContent = `${game.day ? `Daily ${game.day}` : CATS[game.cat].name}, ${totalOf(game.sales)} points`;
+  Dots.tense(0);
+  clearInterval(parade);
+  scrollTo(0, 0);
+  $('frames').innerHTML = game.ids.map((_, i) => {
+    const sale = game.sales[i];
+    if (!sale) return `<div class="wait"><span>${i + 1}</span></div>`;
+    return `<div class="${screen === 'result' && i === game.sales.length - 1 ? 'new' : ''}">${shape(beastOf(sale.price))}<span>${sale.price}</span></div>`;
+  }).join('');
+}
+
+function spot(rung, power) {
+  [...$('ladder').children].forEach((item, i) => { item.className = i === rung ? 'now' : ''; });
+  Dots.show(BEASTS[rung].img, power);
+}
+
+// Di halaman depan makhluknya gantian dari yang umum ke yang langka
+function startParade() {
+  if (game.screen !== 'start' || place !== 'stage') return;
+  let rung = BEASTS.length - 1;
+  spot(rung, 10);
+  clearInterval(parade);
+  if (!calm.matches) parade = setInterval(() => { rung = (rung + 1) % BEASTS.length; spot(rung, 5); }, 3200);
+}
+
+function showStart() {
+  game.cat = 'all';
+  show('start');
+  paintGround('all');
+  paintDaily();
+  $('cats').innerHTML = Object.entries(CATS).map(([id, cat]) =>
+    `<button id="cat-${id}" data-cat="${id}">${cat.name}${saved.best[id] ? `<small>${saved.best[id]}</small>` : ''}</button>`).join('');
+  $('ladder').innerHTML = BEASTS.map((beast, i) => `<li>${shape(beast)}${beast.name}<span>${PRICES[i]} points</span></li>`).join('');
+  paintTour();
+  startParade();
+}
+
+// Streak masih idup kalo Daily terakhir yang tamat itu hari ini atau kemarin
+const streakNow = () => saved.streak.day >= dayNumber() - 1 ? saved.streak.count : 0;
+const inARow = days => days > 1 ? `${days} days in a row.` : '';
+function extendStreak(day) {
+  if (saved.streak.day === day) return;
+  saved.streak = { count: saved.streak.day === day - 1 ? saved.streak.count + 1 : 1, day };
+}
+
+const dailyToday = () => saved.daily?.day === dayNumber() ? saved.daily : null;
+
+function paintDaily() {
+  const played = dailyToday(), left = ROUNDS - (played?.sales.length ?? 0), streak = streakNow();
+  const chain = !streak ? '' : left ? ` Play today to make it ${streak + 1} days in a row.` : ` ${inARow(streak)}`;
+  $('daily').textContent = !played ? "Play today's seven" : left ? 'Carry on' : 'See your result';
+  $('later').textContent = $('daily').textContent;
+  $('number').textContent = !played ? `Daily ${dayNumber()} is open` : left ? `Daily ${played.day} is waiting` : `You got ${totalOf(played.sales)} today`;
+  $('chain').textContent = chain;
+  $('deal').textContent = !played ? `The Daily. Same questions for everyone, one go a day.${chain}`
+    : left ? `Daily ${played.day}, ${left} to go.${played.opened ? ' The clock is still running.' : ''}`
+    : `Daily ${played.day}, ${totalOf(played.sales)} points. New one at midnight.${chain}`;
+}
+
+async function startDaily() {
+  if (starting) return;
+  starting = true;
+  const day = dayNumber(), ids = dailyIds(day);
+  try {
+    await loadAnswers(ids);
+  } catch (e) {
+    console.warn('Answers not loaded', e);
+    $('deal').textContent = "Could not load today's questions. Check your connection and tap again.";
+    return;
+  } finally {
+    starting = false;
+  }
+  const { sales, opened } = saved.daily?.day === day ? saved.daily : { sales: [], opened: 0 };
+  // Waktunya jalan terus walau halamannya ditutup, biar soalnya ga bisa diintip dulu
+  const left = opened ? Math.min(SECONDS, Math.max(0, SECONDS - (Date.now() - opened) / 1000)) : SECONDS;
+  game = { screen: 'play', cat: 'all', day, ids, sales, left };
+  if (sales.length === ROUNDS) finish();
+  else openRound();
+}
+
+async function startGame(cat) {
+  if (starting) return;
+  starting = true;
+  // Soal Daily seminggu ke depan disimpen dulu, biar ga bocor di sini
+  const soon = new Set(Array.from({ length: HIDDEN_DAYS }, (_, i) => dailyIds(dayNumber() + i)).flat());
+  const pool = QUESTIONS.filter(q => !soon.has(q.id) && q.id !== TASTER);
+  let ids = drawQuestions(cat, pool);
+  try {
+    await loadAnswers(ids);
+  } catch (e) {
+    console.warn('Answers not loaded', e);
+    ids = drawQuestions(cat, pool.filter(q => q.names));
+  }
+  starting = false;
+  if (ids.length < ROUNDS) {
+    $('free').textContent = 'Could not load that category. Check your connection and try again.';
+    return;
+  }
+  $('free').textContent = 'Or play as many as you like';
+  game = { screen: 'play', cat, ids, sales: [], left: SECONDS };
+  openRound();
+}
+
+function openRound() {
+  const q = byId[game.ids[game.sales.length]];
+  saved.seen = [...saved.seen.filter(id => id !== q.id), q.id];
+  if (game.day) {
+    const before = saved.daily?.day === game.day ? saved.daily.opened : 0;
+    saved.daily = { day: game.day, opened: before || Date.now(), sales: game.sales };
+  }
+  save();
+  show('play');
+  paintGround(q.cat);
+  $('question').innerHTML = q.q.split(' ').map((word, i) => `<span style="animation-delay:${i * 45}ms">${safe(word)}</span>`).join(' ');
+  $('note').textContent = q.note || '';
+  $('guess').value = '';
+  $('hint').textContent = '';
+  Dots.show(q.img || CATS[q.cat].img, 9);
+  $('guess').focus({ preventScroll: true });
+  deadline = performance.now() + game.left * 1000;
+  clearInterval(ticker);
+  ticker = setInterval(tick, 100);
+  tick();
+}
+
+function tick() {
+  game.left = Math.max(0, (deadline - performance.now()) / 1000);
+  $('clock').firstElementChild.style.transform = `scaleX(${game.left / SECONDS})`;
+  $('clock').className = game.left < 6 ? 'late' : '';
+  Dots.tense(game.left < 6 ? (6 - game.left) * 0.42 : 0);
+  $('seconds').textContent = Math.ceil(game.left);
+  if (game.left > 0) return;
+  // Waktu abis tapi jawabannya udah keketik, tetep dihitung
+  const typed = $('guess').value.trim(), { answer } = judge(typed);
+  sell(answer, typed);
+}
+
+function judge(typed) {
+  const q = byId[game.ids[game.sales.length]], answer = Match.find(q, typed);
+  if (!answer && !Match.fits(q, typed)) return { hint: q.end ? `It has to end with ${q.end.toUpperCase()}.` : `The ${q.last ? 'last name' : 'answer'} has to start with ${q.start.toUpperCase()}.` };
+  if (!answer && q.cat === 'words') return { hint: `"${typed}" does not count here. Check the rule and the spelling.` };
+  if (!answer) return { hint: `Nothing out there called "${typed}". Look again.` };
+  if (answer === 'unclear') return { hint: `"${typed}" could be more than one. Be more specific.` };
+  return { answer };
+}
+
+function sell(answer, typed) {
+  clearInterval(ticker);
+  const q = byId[game.ids[game.sales.length]];
+  const price = answer ? PRICES[answer.tier] : 0;
+  if (answer) saved.spotted[answer.tier]++;
+  game.sales.push({ id: q.id, name: answer ? answer.name : 'No answer', price, typed });
+  if (game.day) {
+    saved.daily = { day: game.day, opened: 0, sales: game.sales };
+    if (game.sales.length === ROUNDS) extendStreak(game.day);
+  }
+  save();
+  game.left = SECONDS;
+  showResult();
+}
+
+function countUp(price) {
+  const start = performance.now(), length = calm.matches ? 0 : 350 + price * 7;
+  cancelAnimationFrame(counter);
+  const step = time => {
+    const part = length ? Math.min(1, Math.max(0, time - start) / length) : 1;
+    $('price').textContent = '+' + Math.round(price * (1 - (1 - part) ** 3));
+    if (part < 1) counter = requestAnimationFrame(step);
+  };
+  step(start);
+}
+
+const plainText = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function showResult() {
+  const sale = game.sales[game.sales.length - 1], beast = beastOf(sale.price), rare = sale.price === 100;
+  show('result');
+  paintGround(byId[sale.id].cat, rare);
+  $('answer').textContent = sale.name;
+  $('fixed').textContent = sale.price && plainText(sale.typed) !== plainText(sale.name) ? `You typed "${sale.typed}"` : '';
+  $('beast').textContent = beast.name;
+  $('quip').textContent = beast.quip;
+  $('next').textContent = game.sales.length === ROUNDS ? 'See the total' : 'Next question';
+  countUp(sale.price);
+  Dots.show(beast.img, 6 + sale.price * 0.14);
+  $('result').classList.toggle('quake', rare);
+  wake($('next'));
+}
+
+function finish() {
+  if (game.day) {
+    game.record = `Daily ${game.day}. ${inARow(streakNow())} New one at midnight.`;
+    return showEnd();
+  }
+  const total = totalOf(game.sales), old = saved.best[game.cat] || 0;
+  saved.best[game.cat] = Math.max(total, old);
+  save();
+  game.record = total > old ? 'That is your best in this category.' : `Your best in this category is ${old}.`;
+  showEnd();
+}
+
+// Contoh jawaban dari yang termahal, paling banyak sepuluh. Tiap tingkat ngambil yang paling dikenal
+const SAMPLES = [1, 1, 1, 2, 2, 2];
+function listAnswers(sale) {
+  const tiers = byId[sale.id].names;
+  const picked = tiers.map((names, tier) => names.filter((name, i) => i < SAMPLES[tier] || name === sale.name));
+  const rows = picked.flatMap((names, tier) => names.map(name =>
+    `<li${name === sale.name ? ' class="yours"' : ''}>${shape(BEASTS[tier])}<b>${safe(name)}</b><em>${PRICES[tier]}</em></li>`).reverse()).reverse();
+  const hidden = tiers.flat().length - rows.length;
+  return `<ol>${rows.join('')}</ol>${hidden ? `<p>And ${hidden.toLocaleString('en')} more out there.</p>` : ''}`;
+}
+
+function showEnd() {
+  const total = totalOf(game.sales), average = total / ROUNDS;
+  const rung = PRICES.reduce((near, price, i) => Math.abs(price - average) < Math.abs(PRICES[near] - average) ? i : near, 0);
+  const beast = total ? BEASTS[rung] : NOTHING;
+  show('end');
+  paintGround(game.cat);
+  $('total').textContent = total ? `${total} points. You are ${/^[AO]/.test(beast.name) ? 'an' : 'a'} ${beast.name}.` : 'No points. Just trees.';
+  $('best').textContent = `${game.record} Open a question to see what else counted.`;
+  $('again').textContent = game.day ? 'Copy result' : 'Play again';
+  $('change').textContent = game.day ? 'Play unlimited' : 'Change category';
+  $('copied').textContent = '';
+  $('catalogue').innerHTML = game.sales.map((sale, i) =>
+    `<li style="animation-delay:${i * 70}ms"><details><summary>${shape(beastOf(sale.price))}<b>${safe(sale.name)}</b><b>${sale.price}</b><span>${safe(byId[sale.id].q)}</span></summary><div>${listAnswers(sale)}</div></details></li>`).join('');
+  $('total').focus({ preventScroll: true });
+  document.fonts.load('100px "Dela Gothic One"').then(() => {
+    if (game.screen !== 'end') return;
+    Dots.write(String(total), 14);
+    parade = setTimeout(() => Dots.show(beast.img, 8), 2600);
+  });
+}
+
+// Bagian bawah halaman depan. Gambarnya cuma satu, dipindah ke bagian yang lagi di tengah layar.
+function moveArt(next) {
+  place = next;
+  if (next === 'stage') $('title').after($('art'));
+  else $(next).querySelector('.slot').append($('art'));
+  Dots.rebase();
+}
+
+function cycle(rows, light, first = 0) {
+  let at = first;
+  clearInterval(parade);
+  light(at);
+  if (!calm.matches) parade = setInterval(() => { at = (at + 1) % rows; light(at); }, 3200);
+}
+const mark = (list, at) => [...$(list).children].forEach((row, i) => { row.className = i === at ? 'now' : ''; });
+const lightBeast = at => { mark('beasts', at); Dots.show(BEASTS[at].img, 5); };
+const lightField = at => { mark('fields', at); Dots.show(CATS[Object.keys(CATS)[at]].img, 5); };
+
+const ENTER = {
+  stage() { paintGround('all'); startParade(); },
+  try() { paintGround('general'); Dots.show('cup', 9); },
+  guide() { paintGround('history'); cycle(BEASTS.length, lightBeast); },
+  patches() { paintGround('culture'); cycle(Object.keys(CATS).length, lightField, 1); },
+  tomorrow() { paintGround('all'); Dots.write(String(dayNumber()), 12); },
+};
+// Bagian yang aktif: yang paling bawah di antara yang atasnya udah lewat 60% tinggi layar
+function followScroll() {
+  if (game.screen !== 'start') return;
+  const here = Object.keys(ENTER).filter(id => $(id).getBoundingClientRect().top < innerHeight * 0.6).pop();
+  if (!here || here === place) return;
+  clearInterval(parade);
+  moveArt(here);
+  for (const stop of document.querySelectorAll('.stop')) stop.classList.toggle('on', stop.id === here);
+  ENTER[here]();
+}
+addEventListener('scroll', followScroll, { passive: true });
+addEventListener('resize', followScroll);
+
+function paintTour() {
+  const sample = cat => shuffle(QUESTIONS.filter(q => q.cat === cat && !q.img.startsWith('flag-')))[0].q;
+  const names = Object.keys(CATS).slice(1);
+  for (const line of $('ticker').children) {
+    const run = names.flatMap(cat => [sample(cat), sample(cat)]).map(q => `<span>${safe(q)}</span>`).join('');
+    line.innerHTML = run + run;
+  }
+  $('size').textContent = `${QUESTIONS.length.toLocaleString('en')} questions`;
+  $('beasts').innerHTML = BEASTS.map((beast, i) =>
+    `<button data-at="${i}">${shape(beast)}<b>${beast.name}</b><em>${PRICES[i]} points</em><span>${beast.quip} ${saved.spotted[i] ? `Spotted ${saved.spotted[i]} ${saved.spotted[i] === 1 ? 'time' : 'times'}.` : 'Not spotted yet.'}</span></button>`).join('');
+  $('fields').innerHTML = Object.entries(CATS).map(([id, cat], i) =>
+    `<button data-at="${i}" data-cat="${id}"><b>${cat.name}</b><em>${id === 'all' ? 'A mix' : QUESTIONS.filter(q => q.cat === id).length}</em><span>${id === 'all' ? 'Seven questions, each from a different category' : safe(sample(id))}</span></button>`).join('');
+}
+
+function tickDown() {
+  const now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000);
+  $('countdown').textContent = [left / 3600, left / 60 % 60, left % 60].map(part => String(Math.floor(part)).padStart(2, '0')).join(':');
+}
+setInterval(tickDown, 1000);
+tickDown();
+
+$('title').innerHTML = [...'Squatch'].map((letter, i) => `<span class="letter drop" aria-hidden="true" style="animation-delay:${i * 70}ms">${letter}</span>`).join('');
+$('title').addEventListener('pointerover', e => e.target.classList.contains('letter') && e.target.classList.add('hop'));
+$('title').addEventListener('animationend', e => { e.target.className = 'letter'; e.target.style.animationDelay = ''; });
+
+$('taste').addEventListener('submit', e => {
+  e.preventDefault();
+  const typed = $('sip').value.trim(), answer = typed && Match.find(byId[TASTER], typed);
+  if (!typed) return;
+  if (!answer || answer === 'unclear') {
+    $('verdict').innerHTML = `<p>Nothing out there called "${safe(typed)}". Try another.</p>`;
+    return Dots.burst(20);
+  }
+  const beast = BEASTS[answer.tier];
+  paintGround('general', answer.tier === BEASTS.length - 1);
+  Dots.show(beast.img, 6 + PRICES[answer.tier] * 0.14);
+  $('verdict').innerHTML = `<p>${safe(answer.name)}</p><p class="dela">${beast.name}, ${PRICES[answer.tier]}</p><p>${beast.quip}</p>`;
+  $('sip').select();
+});
+for (const [list, light] of [['beasts', lightBeast], ['fields', lightField]])
+  for (const kind of ['pointerover', 'focusin', 'click'])
+    $(list).addEventListener(kind, e => {
+      const row = e.target.closest('button');
+      if (!row || row.className === 'now' && kind !== 'click') return;
+      if (kind === 'click' && row.dataset.cat) return startGame(row.dataset.cat);
+      if (kind === 'pointerover' && e.pointerType === 'touch') return;
+      clearInterval(parade);
+      if (row.dataset.cat) paintGround(row.dataset.cat);
+      light(Number(row.dataset.at));
+    });
+
+const catUnder = e => e.target.closest('button')?.dataset.cat;
+$('cats').addEventListener('click', e => { if (catUnder(e)) startGame(catUnder(e)); });
+for (const kind of ['pointerover', 'focusin'])
+  $('cats').addEventListener(kind, e => {
+    if (!catUnder(e) || e.pointerType === 'touch') return;
+    clearInterval(parade);
+    Dots.show(CATS[catUnder(e)].img, 5);
+  });
+$('cats').addEventListener('pointerleave', startParade);
+$('guess').addEventListener('input', () => Dots.burst(1.6));
+$('bid').addEventListener('submit', e => {
+  e.preventDefault();
+  const typed = $('guess').value.trim();
+  if (!typed) return;
+  const { answer, hint } = judge(typed);
+  if (answer) return sell(answer, typed);
+  $('hint').textContent = hint;
+  Dots.burst(20);
+  $('guess').select();
+  $('bid').classList.remove('shake');
+  requestAnimationFrame(() => $('bid').classList.add('shake'));
+});
+$('skip').addEventListener('click', () => sell(null));
+$('next').addEventListener('click', () => game.sales.length === ROUNDS ? finish() : openRound());
+// Yang disalin cuma skornya, jawabannya ga ikut biar ga jadi spoiler
+async function copyResult() {
+  const text = `Squatch Daily ${game.day}: ${totalOf(game.sales)} points\n${game.sales.map(sale => sale.price ? beastOf(sale.price).name : 'Nothing').join(', ')}${streakNow() > 1 ? `\n${inARow(streakNow())}` : ''}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copied').textContent = 'Copied. Paste it to a friend.';
+  } catch (e) {
+    console.warn('Clipboard blocked', e);
+    $('copied').textContent = text;
+  }
+}
+$('daily').addEventListener('click', startDaily);
+$('later').addEventListener('click', startDaily);
+$('again').addEventListener('click', () => game.day ? copyResult() : startGame(game.cat));
+$('change').addEventListener('click', showStart);
+// Keluar di tengah game butuh dua ketukan, biar ga kepencet
+$('brand').addEventListener('click', () => {
+  if (game.screen === 'end' || $('brand').className) {
+    clearInterval(ticker);
+    game = { screen: 'start', cat: 'all', ids: [], sales: [], left: SECONDS };
+    return showStart();
+  }
+  $('brand').textContent = game.day ? 'Quit? The clock keeps going' : 'Tap again to quit';
+  $('brand').className = 'sure';
+  leaving = setTimeout(settle, 3000);
+});
+// Halaman yang dibiarin kebuka semaleman harus nunjukin Daily yang baru
+addEventListener('visibilitychange', () => { if (game.screen === 'start') paintDaily(); });
+// Enter yang ditahan jangan mencet tombol berkali-kali
+addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
+const repaint = () => {
+  const sale = game.sales[game.sales.length - 1];
+  if (game.screen === 'play') paintGround(byId[game.ids[game.sales.length]].cat);
+  else if (game.screen === 'result') paintGround(byId[sale.id].cat, sale.price === 100);
+  else paintGround(game.screen === 'start' ? ground : game.cat);
+  dispatchEvent(new Event('resize'));
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint);
+new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// Halaman bisa ke-reload pas ada versi baru, jadi game yang lagi jalan dilanjutin
+window.claude?.hot?.snapshot(() => game);
+async function boot(previous) {
+  if (previous?.ids?.every(id => byId[id])) {
+    try { await loadAnswers(previous.ids); game = previous; } catch (e) { console.warn('Game not resumed', e); }
+  }
+  if (game.screen === 'start') return showStart();
+  if (game.screen === 'play') openRound();
+  else if (game.screen === 'result') showResult();
+  else showEnd();
+}
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
+else boot(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
