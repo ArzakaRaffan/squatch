@@ -44,9 +44,17 @@ const Match = (() => {
     return row[b.length];
   }
 
+  // Nama kembar dimenangin yang jauh lebih terkenal, kayak Zidane bapaknya
+  function claim(owners, word, answer) {
+    const other = owners.get(word);
+    const clear = other && other !== 'unclear' && (answer.tier - other.tier >= 2 || answer.place >= 5 * (other.place + 1));
+    if (!clear) owners.set(word, other ? 'unclear' : answer);
+  }
+
   function index(q) {
     q.keys = new Map();
     q.names = [];
+    q.firsts = new Map();
     const lastWords = new Map();
     let place = 0;
     q.a.split('|').forEach((group, tier) => {
@@ -56,13 +64,18 @@ const Match = (() => {
         const answer = { name: spellings[0], tier, place: place++, spellings: spellings.map(s => ({ key: keyFor(q, s), words: wordsOf(s) })) };
         for (const s of answer.spellings) if (!q.keys.has(s.key)) q.keys.set(s.key, answer);
         if (q.last) {
-          const word = squash(spellings[0].replace(/ (Jr|III|II|IV)\.?$/, '').split(' ').pop());
-          const other = lastWords.get(word);
-          // Nama belakang kembar dimenangin yang jauh lebih terkenal, kayak Zidane bapaknya
-          const clear = other && other !== 'unclear' && (tier - other.tier >= 2 || answer.place >= 5 * (other.place + 1));
-          if (!clear) lastWords.set(word, other ? 'unclear' : answer);
+          const words = spellings[0].replace(/ (Jr|III|II|IV)\.?$/, '').split(' ').map(squash);
+          claim(lastWords, words[words.length - 1], answer);
+          // van Dijk sama De Bruyne ditulis utuh
+          if (words.length > 2) claim(lastWords, words.slice(1).join(''), answer);
+          if (words.length > 1 && !VAGUE.has(words[0])) claim(q.firsts, words[0], answer);
         }
       }
+    });
+    // Nama depan ngalah sama nama belakang, kecuali orangnya jauh lebih terkenal
+    q.firsts.forEach((answer, word) => {
+      const other = lastWords.get(word);
+      if (q.keys.has(word) || (other && !(other.tier - answer.tier >= 2))) q.firsts.delete(word);
     });
     lastWords.forEach((answer, word) => {
       if (q.keys.has(word)) return;
@@ -99,6 +112,7 @@ const Match = (() => {
   function find(q, text) {
     const key = keyFor(q, text);
     if (!key) return null;
+    if (q.firsts.has(key)) return q.firsts.get(key);
     if (q.keys.has(key)) return q.keys.get(key);
     // Kata harus persis, soalnya typo dari satu kata sering jadi kata lain
     if (!fits(q, text) || q.cat === 'words') return null;

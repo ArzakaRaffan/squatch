@@ -451,7 +451,7 @@ function tick() {
 
 function judge(typed) {
   const q = byId[game.ids[game.sales.length]], answer = Match.find(q, typed);
-  if (!answer && !Match.fits(q, typed)) return { hint: q.end ? `It has to end with ${q.end.toUpperCase()}.` : `The ${q.last ? 'last name' : 'answer'} has to start with ${q.start.toUpperCase()}.` };
+  if (!answer && !Match.fits(q, typed)) return { hint: q.end ? `It has to end with ${q.end.toUpperCase()}.` : `The ${q.last ? 'first or last name' : 'answer'} has to start with ${q.start.toUpperCase()}.` };
   if (!answer && q.cat === 'words') return { hint: `"${typed}" does not count here. Check the rule and the spelling.` };
   if (!answer) return { hint: `Nothing out there called "${typed}". Look again.` };
   if (answer === 'unclear') return { hint: `"${typed}" could be more than one. Be more specific.` };
