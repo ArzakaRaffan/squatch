@@ -1,12 +1,13 @@
 // Pencocok jawaban: ejaan persis, lalu typo, lalu potongan kata, lalu kemiripan vector trigram.
 const Match = (() => {
-  const VAGUE = new Set(['the', 'of', 'and', 'de', 'la', 'el', 'da', 'del', 'di', 'republic', 'united', 'city', 'saint', 'san', 'new', 'north', 'south', 'east', 'west', 'battle', 'operation', 'club', 'king', 'soup', 'bread', 'rice', 'dance', 'noodles', 'noodle', 'tea', 'coffee', 'hat', 'cap', 'knife', 'dagger', 'black', 'white', 'red', 'great', 'democratic', 'islands', 'island']);
+  const VAGUE = new Set(['the', 'of', 'and', 'de', 'la', 'el', 'da', 'del', 'di', 'republic', 'united', 'city', 'saint', 'san', 'new', 'north', 'south', 'east', 'west', 'battle', 'operation', 'club', 'king', 'soup', 'bread', 'rice', 'dance', 'noodles', 'noodle', 'tea', 'coffee', 'hat', 'cap', 'knife', 'dagger', 'black', 'white', 'red', 'great', 'democratic', 'islands', 'island', 'mount', 'mountain', 'lake', 'river']);
   const plain = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\+/g, 'plus').replace(/#/g, 'sharp').replace(/&/g, ' and ');
   // 'The' di depan ga ngaruh, jadi Eagles dan The Eagles dianggap sama
   const bare = text => plain(text.trim()).replace(/^the\s+(?=\S)/, '');
   const squash = text => bare(text).replace(/[^a-z0-9]/g, '');
   const wordsOf = text => bare(text).replace(/['.]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  const SERIES = 40;
   let known = new Set();
 
   function keyFor(q, text) {
@@ -61,7 +62,7 @@ const Match = (() => {
       q.names.push(group.split(',').map(entry => entry.split('=')[0]));
       for (const entry of group.split(',')) {
         const spellings = entry.split('=');
-        const answer = { name: spellings[0], tier, place: place++, spellings: spellings.map(s => ({ key: keyFor(q, s), words: wordsOf(s) })) };
+        const answer = { name: spellings[0], tier, place: place++, spellings: spellings.map(s => ({ text: s, key: keyFor(q, s), words: wordsOf(s) })) };
         for (const s of answer.spellings) if (!q.keys.has(s.key)) q.keys.set(s.key, answer);
         if (q.last) {
           const words = spellings[0].replace(/ (Jr|III|II|IV)\.?$/, '').split(' ').map(squash);
@@ -112,6 +113,8 @@ const Match = (() => {
   function find(q, text) {
     const key = keyFor(q, text);
     if (!key) return null;
+    // Soal famous Henry ga bisa dijawab henry doang
+    if (q.last && wordsOf(q.q).includes(key)) return 'unclear';
     if (q.firsts.has(key)) return q.firsts.get(key);
     if (q.keys.has(key)) return q.keys.get(key);
     // Kata harus persis, soalnya typo dari satu kata sering jadi kata lain
@@ -122,14 +125,15 @@ const Match = (() => {
     if (elsewhere && q.cat === 'geography') return null;
     const best = (answer, rate) => ({ answer, score: Math.max(...answer.spellings.map(rate)) });
 
-    if (key.length >= 4 && !elsewhere) {
+    if (key.length >= 4 && !elsewhere && !VAGUE.has(key)) {
       const allowed = key.length < 6 ? 1 : key.length < 10 ? 2 : 3;
       const typo = pick(q.answers.map(answer => best(answer, s => {
         if (s.key.length < 4 || s.key.replace(/\D/g, '') !== digits || Math.abs(s.key.length - key.length) > allowed) return -9;
         const gap = editDistance(key, s.key);
         return gap <= allowed && gap / s.key.length <= 0.26 ? -gap : -9;
       })), -3, 1);
-      if (typo) return typo;
+      // Kata pendek yang cuma mirip nama belakang harus orang yang emang dikenal, biar kili ga jadi Aleksis Kivi
+      if (typo && (key.length >= 6 || typo.tier < 2 || typo === 'unclear' || typo.spellings.some(s => s.text && editDistance(key, s.key) <= allowed))) return typo;
     }
 
     const typed = wordsOf(text);
@@ -138,6 +142,14 @@ const Match = (() => {
         if (!typed.every(word => s.words.some(other => sameWord(word, other)))) return 0;
         return 0.5 + 0.5 * typed.join('').length / s.words.join('').length;
       })), 0.6, 0.03);
+      // Baahubali = film Baahubali yang paling dikenal, asal yang depannya sama ga kebanyakan kayak Mount atau Lake
+      if (partial === 'unclear' && !q.last) {
+        const series = q.answers.filter(answer => answer.spellings.some(s => typed.every((word, i) => s.words[i] === word)));
+        if (series.length && series.length <= SERIES) return series.reduce((first, answer) => answer.place < first.place ? answer : first);
+      }
+      // Satu kata kayak poland ga cukup buat nunjuk Slovak invasion of Poland
+      if (partial && partial !== 'unclear' && typed.length === 1 && partial.tier > 1
+        && !partial.spellings.some(s => s.words[0] === typed[0] || (s.words.includes(typed[0]) && s.key.length <= 2 * key.length))) return 'unclear';
       if (partial) return partial;
     }
 
@@ -147,5 +159,14 @@ const Match = (() => {
       s.key.replace(/\D/g, '') === digits ? cosine(vector, trigrams(s.key)) : 0)), 0.66, 0.08);
   }
 
-  return { prepare, index, find, fits };
+  // Ngetik Empress Elizabeth ya tampilnya Empress Elisabeth, bukan julukannya
+  function saidAs(q, answer, text) {
+    const key = keyFor(q, text), named = answer.spellings.filter(s => s.text);
+    const whole = named.find(s => s.key === key);
+    if (whole) return whole.text;
+    const typed = wordsOf(text), rate = s => (typed.every(word => s.words.some(other => sameWord(word, other))) ? 1 : 0) + cosine(trigrams(key), trigrams(s.key));
+    return named.reduce((best, s) => rate(s) > rate(best) + 0.01 ? s : best).text;
+  }
+
+  return { prepare, index, find, fits, saidAs };
 })();

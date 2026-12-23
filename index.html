@@ -259,7 +259,8 @@ function freshFirst(pool) {
 // Everything sama kayak Daily: cuma soal yang bisa dijawab siapa aja, satu slot giliran sejarah atau olahraga.
 const MIX = ['general', 'general', 'words', 'culture', 'geography', 'music'], TURNS = ['history', 'history', 'football', 'basketball'];
 // Kategori lain dicampur, biar ga tujuh kali "pemain klub X" terus.
-const kindOf = q => q.id.split('-')[0];
+// Soal suasana bola dan basket (fd-, bd-) beda topik semua, jadi masing-masing jenis sendiri
+const kindOf = q => /^(fd|bd)-/.test(q.id) ? q.id : q.id.split('-')[0];
 function drawMix(pool) {
   const picked = [];
   for (const cat of shuffle([...MIX, shuffle([...TURNS])[0]])) {
@@ -513,7 +514,8 @@ function sell(answer, typed) {
   const q = byId[game.ids[game.sales.length]];
   const price = answer ? PRICES[answer.tier] : 0;
   if (answer) saved.spotted[answer.tier]++;
-  game.sales.push({ id: q.id, name: answer ? answer.name : 'No answer', price, typed });
+  const name = answer ? answer.name : 'No answer';
+  game.sales.push({ id: q.id, name, said: answer ? Match.saidAs(q, answer, typed) : name, price, typed });
   if (game.day) {
     saved.daily = { day: game.day, opened: 0, sales: game.sales };
     if (game.sales.length === ROUNDS) extendStreak(game.day);
@@ -540,8 +542,8 @@ function showResult() {
   const sale = game.sales[game.sales.length - 1], beast = beastOf(sale.price), rare = sale.price === 100;
   show('result');
   paintGround(byId[sale.id].cat, rare);
-  $('answer').textContent = sale.name;
-  $('fixed').textContent = sale.price && plainText(sale.typed) !== plainText(sale.name) ? `You typed "${sale.typed}"` : '';
+  $('answer').textContent = sale.said;
+  $('fixed').textContent = [sale.said !== sale.name && `Also known as ${sale.name}.`, sale.price && plainText(sale.typed) !== plainText(sale.said) && `You typed "${sale.typed}".`].filter(Boolean).join(' ');
   $('beast').textContent = beast.name;
   $('quip').textContent = beast.quip;
   $('next').textContent = game.sales.length === ROUNDS ? 'See the total' : 'Next question';
@@ -586,7 +588,7 @@ function showEnd() {
   $('change').textContent = game.day ? 'Play unlimited' : 'Change category';
   $('copied').textContent = '';
   $('catalogue').innerHTML = game.sales.map((sale, i) =>
-    `<li style="animation-delay:${i * 70}ms"><details><summary>${shape(beastOf(sale.price))}<b>${safe(sale.name)}</b><b>${sale.price}</b><span>${safe(byId[sale.id].q)}</span></summary><div>${listAnswers(sale)}</div></details></li>`).join('');
+    `<li style="animation-delay:${i * 70}ms"><details><summary>${shape(beastOf(sale.price))}<b>${safe(sale.said || sale.name)}</b><b>${sale.price}</b><span>${safe(byId[sale.id].q)}</span></summary><div>${listAnswers(sale)}</div></details></li>`).join('');
   $('total').focus({ preventScroll: true });
   document.fonts.load('100px "Dela Gothic One"').then(() => {
     if (game.screen !== 'end') return;

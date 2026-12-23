@@ -1,15 +1,15 @@
 {
-"gs-a":"Australia,Argentina|Algeria,Afghanistan|Austria,Azerbaijan|Albania,Angola|Armenia,Andorra|Antigua and Barbuda",
-"gs-b":"Brazil,Bangladesh|Belgium,Belarus,Bulgaria|Bosnia and Herzegovina=Bosnia,Bolivia,Burkina Faso,Benin,Burundi|Botswana,Bahrain,Bhutan,Brunei|Belize,Bahamas|Barbados",
-"gs-c":"China,Canada|Colombia,Chile,Czech Republic=Czechia|Croatia,Cambodia,Chad,Cameroon|Cuba,Cyprus,Costa Rica,Central African Republic|Congo=Congo Brazzaville,Cape Verde=Cabo Verde|Comoros",
-"gs-e":"Egypt,Ethiopia|Estonia,Ecuador|Eritrea,El Salvador|East Timor|Equatorial Guinea,Eswatini|England",
-"gs-g":"Germany,Greece|Ghana,Georgia|Guinea,Guatemala|Gambia,Guinea-Bissau|Gabon,Guyana|Grenada",
-"gs-i":"India,Italy|Iran,Indonesia|Israel|Iraq|Ireland=Irland=Island of Ireland,Iceland|Ivory Coast",
-"gs-l":"Lithuania,Libya|Lebanon,Latvia|Laos|Luxembourg|Liechtenstein,Liberia|Lesotho",
-"gs-m":"Mexico,Malaysia|Morocco,Myanmar,Madagascar,Mali|Moldova,Mozambique,Mongolia,Malta,Montenegro|Malawi,Mauritania,Monaco,Maldives|Mauritius,Marshall Islands|Micronesia",
-"gs-n":"Nigeria,Norway|New Zealand,Nepal|North Korea,North Macedonia|Niger,Namibia|Nicaragua,Netherlands|Nauru",
-"gs-p":"Poland,Pakistan|Portugal,Philippines|Peru,Paraguay|Panama|Papua New Guinea,Palestine|Palau",
-"gs-s":"Spain,South Africa,South Korea|Switzerland,Saudi Arabia,Sweden,Sudan,Syria|Serbia,Slovakia,Somalia,Singapore,Sri Lanka,Slovenia,Senegal,Sierra Leone|South Sudan,San Marino,Suriname,Seychelles,Sao Tome and Principe,Samoa|Solomon Islands,Saint Lucia,Saint Vincent and the Grenadines|Saint Kitts and Nevis,Scotland",
-"gs-t":"Turkey=Turkiye,Thailand|Tanzania,Tunisia|Tajikistan,Togo|Turkmenistan,Taiwan|Trinidad and Tobago,Tonga|Tuvalu",
-"gs-u":"United States=USA=US|United Kingdom=UK|Ukraine,Uganda|Uzbekistan|United Arab Emirates=UAE|Uruguay"
+"gs-a":"Australia,Argentina|Austria,Afghanistan|Algeria,Angola|Albania,Azerbaijan|Armenia,Andorra|Antigua and Barbuda",
+"gs-b":"Brazil,Belgium|Bangladesh,Bolivia,Bulgaria|Brunei,Bahrain,Belarus,Bosnia and Herzegovina=Bosnia,Botswana|Burkina Faso,Benin,Bhutan,Burundi|Belize,Bahamas|Barbados",
+"gs-c":"China,Canada|Colombia,Chile,Cuba|Croatia,Czech Republic=Czechia,Cambodia,Cameroon|Costa Rica,Congo=Congo Brazzaville,Cyprus,Chad|Central African Republic,Cape Verde=Cabo Verde|Comoros",
+"gs-e":"Egypt,Ecuador|England,Ethiopia|Estonia,Eritrea|East Timor|El Salvador,Eswatini|Equatorial Guinea",
+"gs-g":"Germany,Greece|Ghana,Georgia|Guinea-Bissau,Guinea|Gambia,Gabon|Guyana,Guatemala|Grenada",
+"gs-i":"Italy,India|Indonesia,Ireland=Irland=Island of Ireland|Iran|Israel|Iraq,Iceland|Ivory Coast",
+"gs-l":"Lebanon,Laos|Luxembourg,Libya|Lithuania|Latvia|Liechtenstein,Liberia|Lesotho",
+"gs-m":"Mexico,Malaysia|Morocco,Myanmar,Mongolia,Monaco|Maldives,Madagascar,Mali,Moldova,Malta|Montenegro,Mauritania,Mozambique,Malawi|Mauritius,Marshall Islands|Micronesia",
+"gs-n":"Netherlands,Norway|Nigeria,New Zealand|North Korea,Nepal|North Macedonia,Namibia|Niger,Nicaragua|Nauru",
+"gs-p":"Portugal,Philippines|Poland,Pakistan|Peru,Palestine|Panama|Paraguay,Papua New Guinea|Palau",
+"gs-s":"Spain,South Korea,Singapore|Saudi Arabia,Switzerland,Sweden,South Africa,Syria|Sri Lanka,Senegal,Serbia,Scotland,Slovakia,Slovenia,Sudan,Somalia|San Marino,Sierra Leone,Suriname,South Sudan,Seychelles,Sao Tome and Principe|Samoa,Solomon Islands,Saint Kitts and Nevis|Saint Vincent and the Grenadines,Saint Lucia",
+"gs-t":"Thailand,Turkey=Turkiye|Taiwan,Tunisia|Tanzania,Tajikistan|Togo,Turkmenistan|Tonga,Tuvalu|Trinidad and Tobago",
+"gs-u":"United States=USA=US|United Kingdom=UK|Ukraine,United Arab Emirates=UAE|Uruguay|Uzbekistan|Uganda"
 }
