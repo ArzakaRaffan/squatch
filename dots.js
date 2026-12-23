@@ -1,9 +1,11 @@
+// Gerakan mati kalo HP-nya minta, atau pemain mencet tombol Stop motion
+const Calm = { query: matchMedia('(prefers-reduced-motion: reduce)'), still: false, get matches() { return this.still || this.query.matches; } };
+
 // Gambar dipecah jadi titik cetak (halftone), dikasih cahaya biar timbul, terus titiknya terbang ke gambar berikutnya.
 // Posisi dihitung di sini, WebGL cuma ngegambar titiknya biar tetep mulus.
 const Dots = (() => {
   const canvas = document.getElementById('dots'), art = document.getElementById('art');
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false });
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   if (!gl) {
     const still = () => {};
     return { show: still, write: still, load: still, rebase: still, burst: still, tense: still, colors: still, flood: color => { document.body.style.backgroundColor = color; } };
@@ -170,9 +172,9 @@ const Dots = (() => {
       vx[i] += (Math.cos(angle) - Math.sin(angle)) * kick;
       vy[i] += (Math.sin(angle) + Math.cos(angle)) * kick;
       wait[i] = now + Math.random() * 180 + power * 6;
-      if (calm.matches) { x[i] = tx[i]; y[i] = ty[i]; size[i] = goal[i]; vx[i] = vy[i] = 0; tint.set(spot.color, i * 3); }
+      if (Calm.matches) { x[i] = tx[i]; y[i] = ty[i]; size[i] = goal[i]; vx[i] = vy[i] = 0; tint.set(spot.color, i * 3); }
     });
-    if (calm.matches) draw();
+    if (Calm.matches) draw();
   }
 
   async function show(name, power = 8) {
@@ -200,7 +202,7 @@ const Dots = (() => {
   }
 
   function burst(power) {
-    if (calm.matches) return;
+    if (Calm.matches) return;
     const box = art.getBoundingClientRect(), midX = box.left + box.width / 2, midY = box.top + box.height / 2;
     for (let i = 0; i < COUNT; i++) {
       const angle = Math.atan2(y[i] - midY, x[i] - midX) + Math.random() - 0.5, kick = power * Math.random();
@@ -212,7 +214,7 @@ const Dots = (() => {
   function flood(color) {
     if (wipe) document.body.style.backgroundColor = wipe.color;
     wipe = null;
-    if (calm.matches || document.hidden || !now) { document.body.style.backgroundColor = color; return; }
+    if (Calm.matches || document.hidden || !now) { document.body.style.backgroundColor = color; return; }
     wipe = { color, start: now, x: mouse.clickX || width / 2, y: mouse.clickY || height / 2 };
   }
 
@@ -291,7 +293,7 @@ const Dots = (() => {
   function frame(time) {
     const pace = Math.min(3, (time - now) / 16.7);
     now = time;
-    if (!calm.matches) {
+    if (!Calm.matches) {
       const box = art.getBoundingClientRect(), idle = mouse.x < 0;
       const aimX = idle ? Math.sin(now * 0.0009) * 14 : (mouse.x - box.left - box.width / 2) * -0.04;
       const aimY = idle ? Math.cos(now * 0.0007) * 8 : (mouse.y - box.top - box.height / 2) * -0.04;
@@ -309,7 +311,7 @@ const Dots = (() => {
   const refit = () => { clearTimeout(settle); settle = setTimeout(() => { resize(); redraw?.(); }, 120); };
   new ResizeObserver(refit).observe(art);
   addEventListener('resize', refit);
-  addEventListener('scroll', () => { if (calm.matches) draw(); }, { passive: true });
+  addEventListener('scroll', () => { if (Calm.matches) draw(); }, { passive: true });
   // HP suka matiin WebGL pas aplikasinya di belakang, jadi dinyalain lagi begitu balik
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); });
   canvas.addEventListener('webglcontextrestored', () => { setup(); refit(); });

@@ -3,16 +3,25 @@
 <head>
 <meta charset="utf-8">
 <title>Squatch</title>
+<meta name="description" content="Seven questions, loads of right answers. Say what nobody else would and spot a Squatch.">
+<meta property="og:title" content="Squatch">
+<meta property="og:description" content="Seven questions, loads of right answers. Everyone says pigeon. Don't.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#ff6b2c">
 <meta name="claude:search" content="Squatch is a replayable trivia game similar to Krillion and TopBinz. Play the Daily, seven questions that are the same for everyone that day, or unlimited games by category. Each game has seven timed questions with many correct answers, and rarer answers score more: Pigeon, Fox, Owl, Narwhal, Snow Leopard, then Squatch. Categories cover football, basketball, music, geography, history, world culture, general knowledge and words. Drawn in living halftone dots.">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Hanken+Grotesk:wght@500;700;900&display=swap">
 <style>
 :root{--ink:#14110f;--on:#ff6b2c;--paper:#fff7ea}
 *{box-sizing:border-box;min-width:0}
 html{height:100%}html{overflow-x:clip}
 body{position:relative;min-height:100%;margin:0;background:#ff6b2c;color:var(--ink);font:500 17px/1.45 "Hanken Grotesk",Verdana,sans-serif;overflow-x:clip}
+#noscript{padding:20px;font-weight:700}
+.heard{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #sky{position:absolute;inset:0;z-index:1;overflow:clip;pointer-events:none}#dots{position:absolute;top:0;left:0}
 main{display:grid;grid-template-rows:auto 1fr auto;gap:clamp(8px,1.6vh,18px);min-height:100vh;min-height:100dvh;max-width:1360px;margin:auto;padding:clamp(12px,2vh,22px) clamp(16px,3vw,44px)}
 h1,h2,h3,p,ol{margin:0;padding:0}[hidden]{display:none!important}
@@ -98,6 +107,7 @@ input::placeholder{color:inherit;opacity:.75}
 #ticker{position:relative;z-index:2;background:var(--ink);color:var(--on);padding:14px 0;overflow:hidden;transform:rotate(-1.2deg) scale(1.02);font:900 clamp(18px,2vw,26px)/1.5 "Hanken Grotesk",Verdana,sans-serif}
 #ticker p{width:max-content;white-space:nowrap;animation:run 90s linear infinite}#ticker p+p{animation-direction:reverse}
 #ticker span{padding-right:44px}
+#freeze{position:absolute;right:0;top:2px;bottom:2px;border:0;border-radius:0;padding:0 clamp(24px,3vw,44px) 0 20px;font-size:16px}#freeze:enabled:hover{transform:none;text-decoration:underline}#freeze:focus-visible{outline-color:var(--on);outline-offset:-6px}
 .stop{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,64px);align-items:center;min-height:100vh;max-width:1360px;margin:auto;padding:clamp(28px,7vh,80px) clamp(16px,3vw,44px)}
 .stop:nth-of-type(even){grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}.stop:nth-of-type(even) .slot{order:-1}
 .stop>div:first-child{position:relative;z-index:2}
@@ -133,33 +143,34 @@ h1{grid-row:auto;order:0;font-size:14.3vw}#stage>section,#stage.start #start{ord
 #frames div{flex-direction:column;gap:2px;font-size:15px}#frames i{width:100%;height:30px}}
 @media(max-width:350px){form{grid-template-columns:minmax(0,1fr)}}
 @media(max-height:480px) and (min-width:761px){h1{font-size:min(11vw,110px)}#stage.start #start{padding-top:20px}h2{font-size:30px}#beast{font-size:52px}form{margin-top:6px}}
-@media(prefers-reduced-motion:reduce){#ticker p{white-space:normal;width:auto;max-height:3em;overflow:hidden;padding:0 16px}*{animation:none!important;transition:none!important}}
+.still #ticker p{overflow:hidden;text-overflow:ellipsis;width:auto;padding:0 16px}.still *{animation:none!important;transition:none!important}
 </style>
 </head>
 <body>
+<noscript><p id="noscript">Squatch needs JavaScript to run. Turn it on and reload the page.</p></noscript>
 <main>
 <header><button id="brand">Squatch</button><span id="status"></span></header>
 <div id="stage"><h1 id="title" aria-label="Squatch"></h1><div id="art"></div>
 <section id="start"><h2>Everyone says pigeon.</h2>
 <p class="lead">Seven questions, 25 seconds each, loads of right answers. The rarer yours is, the rarer the creature you spot.</p>
-<div id="today"><button id="daily"></button><p id="deal"></p></div>
-<p id="free">Or play as many as you like</p><div id="cats"></div></section>
-<section id="play" hidden><div id="time" aria-hidden="true"><div id="clock"><i></i></div><span id="seconds"></span></div><h2 id="question"></h2><p id="note"></p>
-<form id="bid"><input id="guess" aria-label="Your answer" placeholder="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
-<p id="hint" role="status"></p><button type="button" id="skip">Skip this one</button></section>
-<section id="result" hidden><div aria-live="polite"><h2 id="answer"></h2><p id="fixed"></p><p class="dela" id="beast"></p><p class="dela" id="price"></p><p id="quip"></p></div><button id="next">Next question</button></section>
-<section id="end" hidden><h2 id="total" tabindex="-1"></h2><p id="best"></p><div class="row"><button id="again">Play again</button><button id="change" class="plain">Change category</button></div><p id="copied" role="status"></p><ol id="catalogue"></ol></section></div>
+<div id="today"><button id="daily"></button><p id="deal" role="status"></p></div>
+<p id="free" role="status">Or play as many as you like</p><div id="cats"></div></section>
+<section id="play" hidden><div id="time" aria-hidden="true"><div id="clock"><i></i></div><span id="seconds"></span></div><h2 id="question" aria-level="1"></h2><p id="note"></p>
+<form id="bid"><input id="guess" aria-label="Your answer" aria-describedby="question note" placeholder="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
+<p id="hint" role="status"></p><p id="warn" class="heard" role="status"></p><button type="button" id="skip">Skip this one</button></section>
+<section id="result" hidden><div aria-live="polite"><h2 id="answer" aria-level="1"></h2><p id="fixed"></p><p class="dela" id="beast"></p><p class="dela" id="price"></p><p id="quip"></p></div><button id="next">Next question</button></section>
+<section id="end" hidden><h2 id="total" tabindex="-1" aria-level="1"></h2><p id="best"></p><div class="row"><button id="again">Play again</button><button id="change" class="plain">Change category</button></div><p id="copied" role="status"></p><ol id="catalogue"></ol></section></div>
 <ol id="ladder" aria-label="Creatures, from common to rare"></ol>
 <div id="frames" hidden></div>
 </main>
 <div id="tour">
-<div id="ticker" aria-hidden="true"><p></p><p></p></div>
-<section class="stop" id="try"><div><h2>Go on. Name a hot drink.</h2><p class="lead">Coffee counts. So does anything they drink where you grew up.</p>
+<div id="ticker"><div aria-hidden="true"><p></p><p></p></div><button id="freeze">Stop motion</button></div>
+<section class="stop" id="try" aria-labelledby="drink"><div><h2 id="drink">Go on. Name a hot drink.</h2><p class="lead">Coffee counts. So does anything they drink where you grew up.</p>
 <form id="taste"><input id="sip" aria-label="Name a hot drink" placeholder="Your drink" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
 <div id="verdict" role="status"></div></div><div class="slot"></div></section>
-<section class="stop" id="guide"><div><h2>Six things live out there</h2><p class="lead">On a long list of answers, no more than twelve are worth a Squatch. The game keeps count of what you have spotted.</p><div id="beasts"></div></div><div class="slot"></div></section>
-<section class="stop" id="patches"><div><h2 id="size"></h2><p class="lead">Pick one and go again as often as you like. A question you have seen waits until the rest have had a turn.</p><div id="fields"></div></div><div class="slot"></div></section>
-<section class="stop" id="tomorrow"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="dela" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing.</p></div><div class="slot"></div></section>
+<section class="stop" id="guide" aria-labelledby="rungs"><div><h2 id="rungs">Six things live out there</h2><p class="lead">On a long list of answers, no more than twelve are worth a Squatch. The game keeps count of what you have spotted.</p><div id="beasts"></div></div><div class="slot"></div></section>
+<section class="stop" id="patches" aria-labelledby="size"><div><h2 id="size"></h2><p class="lead">Pick one and go again as often as you like. A question you have seen waits until the rest have had a turn.</p><div id="fields"></div></div><div class="slot"></div></section>
+<section class="stop" id="tomorrow" aria-labelledby="number"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="dela" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing.</p></div><div class="slot"></div></section>
 </div>
 <div id="sky" aria-hidden="true"><canvas id="dots"></canvas></div>
 <script src="questions.js"></script>
@@ -171,6 +182,7 @@ h1{grid-row:auto;order:0;font-size:14.3vw}#stage>section,#stage.start #start{ord
 const ROUNDS = 7, SECONDS = 25, OWN = 2, SAME_KIND = 2;
 const TASTER = 'c-hotdrink';
 const DAY_MS = 86400000, FIRST_DAY = Date.UTC(2026, 11, 23), HIDDEN_DAYS = 7;
+const GIVE_UP_MS = 15000, SLOW_MS = 400;
 const PRICES = [10, 20, 40, 60, 80, 100];
 const BEASTS = [
   { name: 'Pigeon', img: 'pigeon', quip: 'Everyone says that one.' },
@@ -194,7 +206,6 @@ const CATS = {
   words: { name: 'Words', color: '#f3e3c3', img: 'letters' },
 };
 const $ = id => document.getElementById(id);
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const byId = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 Match.prepare(QUESTIONS.filter(q => q.a), COUNTRY_NAMES);
 
@@ -206,13 +217,14 @@ function dayNumber() {
 const dailyIds = day => DAILY[(day - 1) % DAILY.length];
 
 // Storage bisa diblok browser; game tetep jalan, cuma rekornya ga kesimpen
-const saved = { seen: [], best: {}, daily: null, streak: { count: 0, day: 0 }, spotted: PRICES.map(() => 0) };
+const saved = { seen: [], best: {}, daily: null, streak: { count: 0, day: 0 }, still: false, spotted: PRICES.map(() => 0) };
 try {
   const stored = JSON.parse(localStorage.getItem('odd-lot'));
   if (Array.isArray(stored?.seen)) saved.seen = stored.seen.map(id => String(id).split(':')[0]).filter(id => byId[id]);
   for (const cat in CATS) if (stored?.best?.[cat] > 0) saved.best[cat] = stored.best[cat];
   if (stored?.spotted?.length === PRICES.length && stored.spotted.every(times => times >= 0)) saved.spotted = stored.spotted;
   if (validDaily(stored?.daily)) saved.daily = stored.daily;
+  saved.still = stored?.still === true;
   if (stored?.streak?.count > 0 && stored.streak.day > 0) saved.streak = stored.streak;
   // Daily yang udah tamat sebelum ada streak tetep keitung hari pertama
   else if (saved.daily?.sales.length === ROUNDS) saved.streak = { count: 1, day: saved.daily.day };
@@ -244,12 +256,23 @@ function freshFirst(pool) {
   return [...unseen, ...shuffle(old), ...resting];
 }
 
-// Everything dapet tujuh soal dari tujuh kategori yang beda. Kategori lain dicampur, biar ga tujuh kali "pemain klub X" terus.
+// Everything sama kayak Daily: cuma soal yang bisa dijawab siapa aja, satu slot giliran sejarah atau olahraga.
+const MIX = ['general', 'general', 'words', 'culture', 'geography', 'music'], TURNS = ['history', 'history', 'football', 'basketball'];
+// Kategori lain dicampur, biar ga tujuh kali "pemain klub X" terus.
 const kindOf = q => q.id.split('-')[0];
+function drawMix(pool) {
+  const picked = [];
+  for (const cat of shuffle([...MIX, shuffle([...TURNS])[0]])) {
+    const fresh = freshFirst(pool.filter(q => q.cat === cat && !picked.includes(q)));
+    // Jenisnya diundi dulu, biar "film yang diawali X" ga nenggelemin yang lain. Kalo packs/ gagal diambil, slot kosong diisi yang ada
+    const unseen = fresh.filter(q => !saved.seen.includes(q.id));
+    const kind = unseen.length && kindOf(shuffle([...new Map(unseen.map(q => [kindOf(q), q])).values()])[0]);
+    picked.push(unseen.find(q => kindOf(q) === kind) ?? fresh[0] ?? freshFirst(pool.filter(q => !picked.includes(q)))[0]);
+  }
+  return picked.filter(Boolean).map(q => q.id);
+}
 function drawQuestions(cat, pool) {
-  // Words ga punya soal cadangan, jadi dilewat kalo packs/ gagal diambil
-  const ready = Object.keys(CATS).filter(name => pool.some(q => q.cat === name));
-  if (cat === 'all') return shuffle(ready).slice(0, ROUNDS).map(name => freshFirst(pool.filter(q => q.cat === name))[0].id);
+  if (cat === 'all') return drawMix(pool.filter(q => q.easy));
   const fresh = freshFirst(pool.filter(q => q.cat === cat));
   const unseen = fresh.filter(q => !saved.seen.includes(q.id));
   const picked = unseen.filter(q => !q.pack).slice(0, OWN);
@@ -257,14 +280,17 @@ function drawQuestions(cat, pool) {
     if (picked.length < ROUNDS && q.pack && picked.filter(other => kindOf(other) === kindOf(q)).length < SAME_KIND) picked.push(q);
   }
   picked.push(...fresh.filter(q => !picked.includes(q)).slice(0, ROUNDS - picked.length));
-  return shuffle(picked.map(q => q.id));
+  // Soal pembukanya yang gampang
+  const order = shuffle(picked), opener = order.findIndex(q => q.easy);
+  if (opener > 0) order.unshift(...order.splice(opener, 1));
+  return order.map(q => q.id);
 }
 
 // Jawaban soal dari packs/ baru diambil pas soalnya kepilih, biar halamannya tetep enteng
 async function loadAnswers(ids) {
   const waiting = ids.map(id => byId[id]).filter(q => !q.names);
   await Promise.all([...new Set(waiting.map(q => q.pack))].map(async pack => {
-    const reply = await fetch(`packs/${pack}.json`);
+    const reply = await fetch(`packs/${pack}.json`, { signal: AbortSignal.timeout(GIVE_UP_MS) });
     if (!reply.ok) throw new Error(`Pack ${pack} ${reply.status}`);
     const answers = await reply.json();
     for (const q of waiting.filter(q => q.pack === pack)) { q.a = answers[q.id]; Match.index(q); }
@@ -289,6 +315,7 @@ function paintGround(cat, flip = false) {
   root.style.setProperty('--on', dark ? DARK : color);
   Dots.colors({ ink: dark ? color : DARK, accent: cat === 'all' ? '#fff7ea' : '#ff2a1a', dark, backing: game.screen === 'start' && place === 'stage' ? (dark ? DARK : color) : null });
   Dots.flood(dark ? DARK : color);
+  document.querySelector('meta[name="theme-color"]').content = dark ? DARK : color;
 }
 
 function settle() {
@@ -334,7 +361,7 @@ function startParade() {
   let rung = BEASTS.length - 1;
   spot(rung, 10);
   clearInterval(parade);
-  if (!calm.matches) parade = setInterval(() => { rung = (rung + 1) % BEASTS.length; spot(rung, 5); }, 3200);
+  if (!Calm.matches) parade = setInterval(() => { rung = (rung + 1) % BEASTS.length; spot(rung, 5); }, 3200);
 }
 
 function showStart() {
@@ -371,10 +398,22 @@ function paintDaily() {
     : `Daily ${played.day}, ${totalOf(played.sales)} points. New one at midnight.${chain}`;
 }
 
+const sayIfSlow = line => setTimeout(() => { $(line).textContent = 'Getting your questions...'; }, SLOW_MS);
+// Tombol back di HP balik ke halaman depan, bukan keluar dari situsnya
+function markHistory() {
+  if (!history.state?.playing) history.pushState({ playing: true }, '');
+}
+function goHome() {
+  clearInterval(ticker);
+  game = { screen: 'start', cat: 'all', ids: [], sales: [], left: SECONDS };
+  showStart();
+  $('daily').focus({ preventScroll: true });
+}
+
 async function startDaily() {
   if (starting) return;
   starting = true;
-  const day = dayNumber(), ids = dailyIds(day);
+  const day = dayNumber(), ids = dailyIds(day), slow = sayIfSlow('deal');
   try {
     await loadAnswers(ids);
   } catch (e) {
@@ -382,8 +421,10 @@ async function startDaily() {
     $('deal').textContent = "Could not load today's questions. Check your connection and tap again.";
     return;
   } finally {
+    clearTimeout(slow);
     starting = false;
   }
+  markHistory();
   const { sales, opened } = saved.daily?.day === day ? saved.daily : { sales: [], opened: 0 };
   // Waktunya jalan terus walau halamannya ditutup, biar soalnya ga bisa diintip dulu
   const left = opened ? Math.min(SECONDS, Math.max(0, SECONDS - (Date.now() - opened) / 1000)) : SECONDS;
@@ -398,6 +439,7 @@ async function startGame(cat) {
   // Soal Daily seminggu ke depan disimpen dulu, biar ga bocor di sini
   const soon = new Set(Array.from({ length: HIDDEN_DAYS }, (_, i) => dailyIds(dayNumber() + i)).flat());
   const pool = QUESTIONS.filter(q => !soon.has(q.id) && q.id !== TASTER);
+  const line = game.screen === 'end' ? 'copied' : 'free', slow = sayIfSlow(line);
   let ids = drawQuestions(cat, pool);
   try {
     await loadAnswers(ids);
@@ -405,12 +447,14 @@ async function startGame(cat) {
     console.warn('Answers not loaded', e);
     ids = drawQuestions(cat, pool.filter(q => q.names));
   }
+  clearTimeout(slow);
   starting = false;
   if (ids.length < ROUNDS) {
-    $('free').textContent = 'Could not load that category. Check your connection and try again.';
+    $(line).textContent = 'Could not load that category. Check your connection and try again.';
     return;
   }
   $('free').textContent = 'Or play as many as you like';
+  markHistory();
   game = { screen: 'play', cat, ids, sales: [], left: SECONDS };
   openRound();
 }
@@ -443,6 +487,8 @@ function tick() {
   $('clock').className = game.left < 6 ? 'late' : '';
   Dots.tense(game.left < 6 ? (6 - game.left) * 0.42 : 0);
   $('seconds').textContent = Math.ceil(game.left);
+  const warning = game.left > 10 ? '' : game.left > 5 ? '10 seconds left' : '5 seconds left';
+  if ($('warn').textContent !== warning) $('warn').textContent = warning;
   if (game.left > 0) return;
   // Waktu abis tapi jawabannya udah keketik, tetep dihitung
   const typed = $('guess').value.trim(), { answer } = judge(typed);
@@ -474,7 +520,7 @@ function sell(answer, typed) {
 }
 
 function countUp(price) {
-  const start = performance.now(), length = calm.matches ? 0 : 350 + price * 7;
+  const start = performance.now(), length = Calm.matches ? 0 : 350 + price * 7;
   cancelAnimationFrame(counter);
   const step = time => {
     const part = length ? Math.min(1, Math.max(0, time - start) / length) : 1;
@@ -532,7 +578,7 @@ function showEnd() {
   paintGround(game.cat);
   $('total').textContent = total ? `${total} points. You are ${/^[AO]/.test(beast.name) ? 'an' : 'a'} ${beast.name}.` : 'No points. Just trees.';
   $('best').textContent = `${game.record} Open a question to see what else counted.`;
-  $('again').textContent = game.day ? 'Copy result' : 'Play again';
+  $('again').textContent = !game.day ? 'Play again' : canShare() ? 'Share result' : 'Copy result';
   $('change').textContent = game.day ? 'Play unlimited' : 'Change category';
   $('copied').textContent = '';
   $('catalogue').innerHTML = game.sales.map((sale, i) =>
@@ -557,7 +603,7 @@ function cycle(rows, light, first = 0) {
   let at = first;
   clearInterval(parade);
   light(at);
-  if (!calm.matches) parade = setInterval(() => { at = (at + 1) % rows; light(at); }, 3200);
+  if (!Calm.matches) parade = setInterval(() => { at = (at + 1) % rows; light(at); }, 3200);
 }
 const mark = (list, at) => [...$(list).children].forEach((row, i) => { row.className = i === at ? 'now' : ''; });
 const lightBeast = at => { mark('beasts', at); Dots.show(BEASTS[at].img, 5); };
@@ -584,9 +630,9 @@ addEventListener('scroll', followScroll, { passive: true });
 addEventListener('resize', followScroll);
 
 function paintTour() {
-  const sample = cat => shuffle(QUESTIONS.filter(q => q.cat === cat && !q.img.startsWith('flag-')))[0].q;
+  const sample = cat => shuffle(QUESTIONS.filter(q => q.cat === cat && q.easy))[0].q;
   const names = Object.keys(CATS).slice(1);
-  for (const line of $('ticker').children) {
+  for (const line of $('ticker').querySelectorAll('p')) {
     const run = names.flatMap(cat => [sample(cat), sample(cat)]).map(q => `<span>${safe(q)}</span>`).join('');
     line.innerHTML = run + run;
   }
@@ -594,7 +640,7 @@ function paintTour() {
   $('beasts').innerHTML = BEASTS.map((beast, i) =>
     `<button data-at="${i}">${shape(beast)}<b>${beast.name}</b><em>${PRICES[i]} points</em><span>${beast.quip} ${saved.spotted[i] ? `Spotted ${saved.spotted[i]} ${saved.spotted[i] === 1 ? 'time' : 'times'}.` : 'Not spotted yet.'}</span></button>`).join('');
   $('fields').innerHTML = Object.entries(CATS).map(([id, cat], i) =>
-    `<button data-at="${i}" data-cat="${id}"><b>${cat.name}</b><em>${id === 'all' ? 'A mix' : QUESTIONS.filter(q => q.cat === id).length}</em><span>${id === 'all' ? 'Seven questions, each from a different category' : safe(sample(id))}</span></button>`).join('');
+    `<button data-at="${i}" data-cat="${id}"><b>${cat.name}</b><em>${id === 'all' ? 'A mix' : QUESTIONS.filter(q => q.cat === id).length}</em><span>${id === 'all' ? 'A bit of everything, nothing you need to study for' : safe(sample(id))}</span></button>`).join('');
 }
 
 function tickDown() {
@@ -602,6 +648,21 @@ function tickDown() {
   $('countdown').textContent = [left / 3600, left / 60 % 60, left % 60].map(part => String(Math.floor(part)).padStart(2, '0')).join(':');
 }
 setInterval(tickDown, 1000);
+
+function applyMotion() {
+  Calm.still = saved.still;
+  document.documentElement.classList.toggle('still', Calm.matches);
+  $('freeze').hidden = Calm.query.matches;
+  $('freeze').textContent = saved.still ? 'Start motion' : 'Stop motion';
+}
+applyMotion();
+function changeMotion() {
+  applyMotion();
+  dispatchEvent(new Event('resize'));
+  if (game.screen === 'start') ENTER[place]();
+}
+Calm.query.addEventListener('change', changeMotion);
+$('freeze').addEventListener('click', () => { saved.still = !saved.still; save(); changeMotion(); });
 tickDown();
 
 $('title').innerHTML = [...'Squatch'].map((letter, i) => `<span class="letter drop" aria-hidden="true" style="animation-delay:${i * 70}ms">${letter}</span>`).join('');
@@ -658,9 +719,16 @@ $('bid').addEventListener('submit', e => {
 });
 $('skip').addEventListener('click', () => sell(null));
 $('next').addEventListener('click', () => game.sales.length === ROUNDS ? finish() : openRound());
-// Yang disalin cuma skornya, jawabannya ga ikut biar ga jadi spoiler
+// Yang dibagiin cuma skornya, jawabannya ga ikut biar ga jadi spoiler. Di HP pake lembar share bawaan
+const canShare = () => Boolean(navigator.share) && matchMedia('(pointer: coarse)').matches;
 async function copyResult() {
   const text = `Squatch Daily ${game.day}: ${totalOf(game.sales)} points\n${game.sales.map(sale => sale.price ? beastOf(sale.price).name : 'Nothing').join(', ')}${streakNow() > 1 ? `\n${inARow(streakNow())}` : ''}`;
+  if (canShare()) {
+    try { return await navigator.share({ text }); } catch (e) {
+      if (e.name === 'AbortError') return;
+      console.warn('Share blocked', e);
+    }
+  }
   try {
     await navigator.clipboard.writeText(text);
     $('copied').textContent = 'Copied. Paste it to a friend.';
@@ -672,13 +740,12 @@ async function copyResult() {
 $('daily').addEventListener('click', startDaily);
 $('later').addEventListener('click', startDaily);
 $('again').addEventListener('click', () => game.day ? copyResult() : startGame(game.cat));
-$('change').addEventListener('click', showStart);
+$('change').addEventListener('click', goHome);
+addEventListener('popstate', () => { if (game.screen !== 'start') goHome(); });
 // Keluar di tengah game butuh dua ketukan, biar ga kepencet
 $('brand').addEventListener('click', () => {
   if (game.screen === 'end' || $('brand').className) {
-    clearInterval(ticker);
-    game = { screen: 'start', cat: 'all', ids: [], sales: [], left: SECONDS };
-    return showStart();
+    return goHome();
   }
   $('brand').textContent = game.day ? 'Quit? The clock keeps going' : 'Tap again to quit';
   $('brand').className = 'sure';
