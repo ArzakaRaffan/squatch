@@ -267,7 +267,7 @@ function freshFirst(pool) {
 const MIX = ['general', 'general', 'words', 'culture', 'geography', 'music'], TURNS = ['history', 'history', 'football', 'basketball'];
 // Kategori lain dicampur, biar ga tujuh kali "pemain klub X" terus.
 // Soal santai (fd-, bd-, hi-, dan temennya) beda topik semua, jadi masing-masing jenis sendiri
-const kindOf = q => /^(fd|bd|hi|do|th|fo|pl)-/.test(q.id) ? q.id : q.id.split('-')[0];
+const kindOf = q => /^(fd|bd|hi|do|th|fo|pl|mu|pc|ob|jb|cu)-|^an-..|^fc-(detective|robot|cat|app)/.test(q.id) ? q.id : q.id.split('-')[0];
 function drawMix(pool) {
   const picked = [];
   for (const cat of shuffle([...MIX, shuffle([...TURNS])[0]])) {

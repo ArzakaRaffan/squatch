@@ -218,6 +218,8 @@ const Match = (() => {
       // Satu kata kayak poland ga cukup buat nunjuk Slovak invasion of Poland
       if (partial && partial !== 'unclear' && typed.length === 1 && partial.tier > 1
         && !partial.spellings.some(s => s.words[0] === typed[0] || (s.words.includes(typed[0]) && s.key.length <= 2 * key.length))) return 'unclear';
+      // Yang ditanya bentuk namanya, jadi pizza doang ga boleh dilengkapin jadi White pizza
+      if (partial && q.whole && typed.length === 1) return 'unclear';
       if (partial) return partial;
     }
 
