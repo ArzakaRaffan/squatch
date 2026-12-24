@@ -177,7 +177,7 @@ h1{grid-row:auto;order:0;font-size:14.3vw}#stage>section,#stage.start #start{ord
 <div id="verdict" role="status"></div></div><div class="slot"></div></section>
 <section class="stop" id="guide" aria-labelledby="rungs"><div><h2 id="rungs">Six things live out there</h2><p class="lead">On a long list of answers, no more than twelve are worth a Squatch. The game keeps count of what you have spotted.</p><div id="beasts"></div></div><div class="slot"></div></section>
 <section class="stop" id="patches" aria-labelledby="size"><div><h2 id="size"></h2><p class="lead">Pick one and go again as often as you like. A question you have seen waits until the rest have had a turn.</p><div id="fields"></div></div><div class="slot"></div></section>
-<section class="stop" id="tomorrow" aria-labelledby="number"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="dela" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing.</p></div><div class="slot"></div></section>
+<section class="stop" id="tomorrow" aria-labelledby="number"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="dela" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing. Guesses the game turns down are saved for up to three months, without your name, so the good ones can be added.</p></div><div class="slot"></div></section>
 </div>
 <div id="sky" aria-hidden="true"><canvas id="dots"></canvas></div>
 <script src="questions.js"></script>
@@ -521,6 +521,15 @@ function tick() {
   check(typed).then(verdict => verdict && sell(verdict.answer, typed));
 }
 
+// Tebakan yang ditolak dicatet, biar ketauan jawaban bener apa yang belum ada. Cuma di situs aslinya, sekali per tebakan
+const reported = new Set();
+function report(id, typed) {
+  const line = `${id} ${typed.toLowerCase()}`;
+  if (!/(^|\.)huntsquatch\.lol$/.test(location.hostname) || reported.has(line)) return;
+  reported.add(line);
+  navigator.sendBeacon('/api/miss', JSON.stringify({ id, typed }));
+}
+
 // Waktunya berenti selama jawabannya dicek, jadi HP lemot ga rugi
 async function check(typed) {
   const round = game, started = performance.now();
@@ -542,8 +551,8 @@ async function check(typed) {
 function judge(typed) {
   const q = byId[game.ids[game.sales.length]], answer = Match.find(q, typed);
   if (!answer && !Match.fits(q, typed)) return { hint: q.end ? `It has to end with ${q.end.toUpperCase()}.` : `The ${q.last ? 'first or last name' : 'answer'} has to start with ${q.start.toUpperCase()}.` };
-  if (!answer && q.cat === 'words') return { hint: `"${typed}" does not count here. Check the rule and the spelling.` };
-  if (!answer) return { hint: `Nothing out there called "${typed}". Look again.` };
+  if (!answer && q.cat === 'words') return { hint: `"${typed}" does not count here. Check the rule and the spelling.`, missed: true };
+  if (!answer) return { hint: `Nothing out there called "${typed}". Look again.`, missed: true };
   if (answer === 'unclear') return { hint: `"${typed}" could be more than one. Be more specific.` };
   return { answer };
 }
@@ -718,6 +727,7 @@ $('taste').addEventListener('submit', e => {
   e.preventDefault();
   const typed = $('sip').value.trim(), answer = typed && Match.find(byId[TASTER], typed);
   if (!typed) return;
+  if (!answer) report(TASTER, typed);
   if (!answer || answer === 'unclear') {
     $('verdict').innerHTML = `<p>Nothing out there called "${safe(typed)}". Try another.</p>`;
     return Dots.burst(20);
@@ -757,6 +767,7 @@ $('bid').addEventListener('submit', async e => {
   const verdict = await check(typed);
   if (!verdict) return;
   if (verdict.answer) return sell(verdict.answer, typed);
+  if (verdict.missed) report(game.ids[game.sales.length], typed);
   $('hint').textContent = verdict.hint;
   Dots.burst(20);
   $('guess').select();
