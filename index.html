@@ -259,8 +259,8 @@ function freshFirst(pool) {
 // Everything sama kayak Daily: cuma soal yang bisa dijawab siapa aja, satu slot giliran sejarah atau olahraga.
 const MIX = ['general', 'general', 'words', 'culture', 'geography', 'music'], TURNS = ['history', 'history', 'football', 'basketball'];
 // Kategori lain dicampur, biar ga tujuh kali "pemain klub X" terus.
-// Soal suasana bola dan basket (fd-, bd-) beda topik semua, jadi masing-masing jenis sendiri
-const kindOf = q => /^(fd|bd)-/.test(q.id) ? q.id : q.id.split('-')[0];
+// Soal santai bola, basket, sama sejarah (fd-, bd-, hi-) beda topik semua, jadi masing-masing jenis sendiri
+const kindOf = q => /^(fd|bd|hi)-/.test(q.id) ? q.id : q.id.split('-')[0];
 function drawMix(pool) {
   const picked = [];
   for (const cat of shuffle([...MIX, shuffle([...TURNS])[0]])) {

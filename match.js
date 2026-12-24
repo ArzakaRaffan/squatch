@@ -32,14 +32,26 @@ const Match = (() => {
     return dot / Math.sqrt(sizeA * sizeB);
   }
 
-  function editDistance(a, b) {
-    let before = [], row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  // Itungan kasar yang murah: kalo potongan yang sama aja kurang, kemiripannya pasti di bawah least
+  function canReach(vector, most, key, least) {
+    const padded = `  ${key} `;
+    let shared = 0;
+    for (let i = 0; i < padded.length - 2; i++) if (vector.has(padded.slice(i, i + 3))) shared++;
+    return shared * most >= least * Math.sqrt(vector.size * (padded.length - 2));
+  }
+
+  // Berhenti duluan kalo dua baris berturut-turut udah lewat batas, soalnya hasilnya ga mungkin turun lagi
+  function editDistance(a, b, limit = Infinity) {
+    let before = [], least = 0, row = Array.from({ length: b.length + 1 }, (_, i) => i);
     for (let i = 1; i <= a.length; i++) {
-      const next = [i];
+      const next = [i], above = least;
+      least = i;
       for (let j = 1; j <= b.length; j++) {
         next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
         if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], before[j - 2] + 1);
+        if (next[j] < least) least = next[j];
       }
+      if (least > limit && above > limit) return limit + 1;
       before = row; row = next;
     }
     return row[b.length];
@@ -93,7 +105,7 @@ const Match = (() => {
 
   // africa ~ african, tapi mali bukan malicious
   const sameWord = (a, b) => a === b || (Math.min(a.length, b.length) >= 5
-    && ((Math.abs(a.length - b.length) <= 2 && (a.startsWith(b) || b.startsWith(a))) || (a.length >= 6 && editDistance(a, b) <= 1)));
+    && ((Math.abs(a.length - b.length) <= 2 && (a.startsWith(b) || b.startsWith(a))) || (a.length >= 6 && editDistance(a, b, 1) <= 1)));
 
   // Yang menang harus jelas; kalo dua jawaban sama kuat, menang yang jauh lebih terkenal. Kalo masih imbang, pemain diminta lebih spesifik
   function pick(scored, least, margin) {
@@ -123,13 +135,13 @@ const Match = (() => {
     // Nama yang bener tapi bukan jawaban soal ini jangan dikoreksi jadi jawaban lain
     const elsewhere = known.has(key);
     if (elsewhere && q.cat === 'geography') return null;
-    const best = (answer, rate) => ({ answer, score: Math.max(...answer.spellings.map(rate)) });
+    const best = (answer, rate) => ({ answer, score: answer.spellings.reduce((top, s) => Math.max(top, rate(s)), -Infinity) });
 
     if (key.length >= 4 && !elsewhere && !VAGUE.has(key)) {
       const allowed = key.length < 6 ? 1 : key.length < 10 ? 2 : 3;
       const typo = pick(q.answers.map(answer => best(answer, s => {
-        if (s.key.length < 4 || s.key.replace(/\D/g, '') !== digits || Math.abs(s.key.length - key.length) > allowed) return -9;
-        const gap = editDistance(key, s.key);
+        if (s.key.length < 4 || Math.abs(s.key.length - key.length) > allowed || s.key.replace(/\D/g, '') !== digits) return -9;
+        const gap = editDistance(key, s.key, allowed);
         return gap <= allowed && gap / s.key.length <= 0.26 ? -gap : -9;
       })), -3, 1);
       // Kata pendek yang cuma mirip nama belakang harus orang yang emang dikenal, biar kili ga jadi Aleksis Kivi
@@ -154,9 +166,9 @@ const Match = (() => {
     }
 
     if (key.length < 6 || elsewhere) return null;
-    const vector = trigrams(key);
-    return pick(q.answers.map(answer => best(answer, s =>
-      s.key.replace(/\D/g, '') === digits ? cosine(vector, trigrams(s.key)) : 0)), 0.66, 0.08);
+    const vector = trigrams(key), most = Math.max(...vector.values());
+    const alike = s => canReach(vector, most, s.key, 0.66) && s.key.replace(/\D/g, '') === digits;
+    return pick(q.answers.map(answer => best(answer, s => alike(s) ? cosine(vector, trigrams(s.key)) : 0)), 0.66, 0.08);
   }
 
   // Ngetik Empress Elizabeth ya tampilnya Empress Elisabeth, bukan julukannya
