@@ -21,20 +21,40 @@ const Match = (() => {
     const root = word.replace(/ies$|ied$/, 'y').replace(/(?:ing|ed|es|s)$/, '');
     return root.length < 3 ? word : root.replace(/([bdgklmnprt])\1$/, '$1').replace(/e$/, '');
   }
-  const coreOf = text => [...new Set(wordsOf(text).filter(word => !FILLER.has(word)).map(stem))];
+  const coreOf = text => wordsOf(text).filter(word => !FILLER.has(word)).map(stem);
+  // Kata yang cuma nggambarin, jadi "cute dog" tetep dog
+  const DESCRIBING = new Set('big small little tiny huge old new good nice great cute pretty beautiful favourite favorite own other more many cheap expensive real buy bring see show serve play number'.split(' ').map(stem));
+  const lastOf = words => words[words.length - 1];
+
+  // Kata yang nyisa setelah jawabannya diambil, atau null kalo jawabannya ga kebawa semua
+  function sparesOf(typed, core) {
+    const spares = [...typed];
+    for (const word of core) {
+      if (!spares.includes(word)) return null;
+      spares.splice(spares.indexOf(word), 1);
+    }
+    return spares;
+  }
+
+  // Kalo soalnya ngebedain red card sama yellow card, black card ga boleh dianggep card doang
+  function isOtherKind(q, typed, core) {
+    const head = lastOf(core), spares = sparesOf(typed, core);
+    if (lastOf(typed) !== head || spares.every(word => DESCRIBING.has(word))) return false;
+    return q.answers.some(answer => answer.spellings.some(s => s.core.length > core.length && lastOf(s.core) === head && sparesOf(s.core, core)));
+  }
 
   // "a really cute dog" berisi "dog". Yang ketemu harus jawaban paling panjang, dan kata yang nyisa ga boleh banyak
   function findLoose(q, text) {
     const typed = coreOf(text), refuses = core => core.some(word => REFUSING.has(word));
     if (!typed.length) return null;
-    let found = null, longest = 0;
+    let found = null, longest = [];
     for (const answer of q.answers) {
       for (const { core } of answer.spellings) {
-        if (core.length <= longest || typed.length - core.length > SPARE_WORDS || refuses(core) !== refuses(typed)) continue;
-        if (core.every(word => typed.includes(word))) { found = answer; longest = core.length; }
+        if (core.length <= longest.length || typed.length - core.length > SPARE_WORDS || refuses(core) !== refuses(typed)) continue;
+        if (sparesOf(typed, core)) { found = answer; longest = core; }
       }
     }
-    return found;
+    return found && !isOtherKind(q, typed, longest) ? found : null;
   }
 
   function keyFor(q, text) {
