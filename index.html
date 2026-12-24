@@ -65,7 +65,7 @@ button:disabled{opacity:.55;cursor:default}button:enabled:hover{transform:scale(
 #clock{height:12px;border-radius:9px;background:color-mix(in srgb,var(--ink) 18%,transparent);overflow:hidden}
 #clock i{display:block;height:100%;border-radius:9px;background:var(--ink);transform-origin:left}
 #clock.late i{background:#ff2a1a}
-#question span{display:inline-block;animation:rise .55s cubic-bezier(.2,1.3,.4,1) backwards}
+#question span{display:inline-block;pointer-events:none;animation:rise .55s cubic-bezier(.2,1.3,.4,1) backwards}
 #note{margin-top:10px;font-size:18px}
 form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:clamp(14px,3vh,28px)}
 input{font:700 clamp(20px,2.4vw,30px)/1.2 "Hanken Grotesk",Verdana,sans-serif;height:56px;padding:0 2px;border:0;border-bottom:4px solid var(--ink);border-radius:0;background:transparent;color:inherit}
@@ -259,8 +259,8 @@ function freshFirst(pool) {
 // Everything sama kayak Daily: cuma soal yang bisa dijawab siapa aja, satu slot giliran sejarah atau olahraga.
 const MIX = ['general', 'general', 'words', 'culture', 'geography', 'music'], TURNS = ['history', 'history', 'football', 'basketball'];
 // Kategori lain dicampur, biar ga tujuh kali "pemain klub X" terus.
-// Soal santai bola, basket, sama sejarah (fd-, bd-, hi-) beda topik semua, jadi masing-masing jenis sendiri
-const kindOf = q => /^(fd|bd|hi)-/.test(q.id) ? q.id : q.id.split('-')[0];
+// Soal santai (fd-, bd-, hi-, dan temennya) beda topik semua, jadi masing-masing jenis sendiri
+const kindOf = q => /^(fd|bd|hi|do|th|fo|pl)-/.test(q.id) ? q.id : q.id.split('-')[0];
 function drawMix(pool) {
   const picked = [];
   for (const cat of shuffle([...MIX, shuffle([...TURNS])[0]])) {
@@ -272,18 +272,19 @@ function drawMix(pool) {
   }
   return picked.filter(Boolean).map(q => q.id);
 }
-// Paling banyak HARD soal buat fans per game, sisanya bisa dijawab siapa aja
-const notTooHard = (q, picked) => q.easy || picked.filter(other => !other.easy).length < HARD;
 function drawQuestions(cat, pool) {
   if (cat === 'all') return drawMix(pool.filter(q => q.easy));
   const fresh = freshFirst(pool.filter(q => q.cat === cat));
   const unseen = fresh.filter(q => !saved.seen.includes(q.id));
+  // Paling banyak HARD soal buat fans per game, kecuali sisa soalnya emang kebanyakan itu. Jadi yang gampang ga abis duluan terus keulang
+  const share = unseen.filter(q => !q.easy).length / (unseen.length || 1), hardest = Math.max(HARD, Math.ceil(ROUNDS * share));
+  const notTooHard = (q, picked) => q.easy || picked.filter(other => !other.easy).length < hardest;
   const picked = unseen.filter(q => !q.pack).slice(0, OWN);
   for (const q of unseen) {
     if (picked.length < ROUNDS && q.pack && notTooHard(q, picked) && picked.filter(other => kindOf(other) === kindOf(q)).length < SAME_KIND) picked.push(q);
   }
   for (const q of fresh) {
-    if (picked.length < ROUNDS && !picked.includes(q) && notTooHard(q, picked)) picked.push(q);
+    if (picked.length < ROUNDS && !picked.includes(q) && (notTooHard(q, picked) || unseen.includes(q))) picked.push(q);
   }
   // Soal pembukanya yang gampang
   const order = shuffle(picked), opener = order.findIndex(q => q.easy);

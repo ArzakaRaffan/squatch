@@ -8,7 +8,34 @@ const Match = (() => {
   const squash = text => bare(text).replace(/[^a-z0-9]/g, '');
   const wordsOf = text => bare(text).replace(/['.]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
   const SERIES = 40;
+  // Soal bebas: kata sambung dan kata kerja serbaguna ga dihitung, jadi "get a haircut" sama aja kayak "haircut"
+  const FILLER = new Set('a an the my your his her their our its some someone something somebody people very really too so lots lot of in on at for to with from and or get gets getting go goes going have has having make makes making do does doing be being is are was take takes taking use using give giving'.split(' '));
+  const REFUSING = new Set(['no', 'not', 'never', 'dont', 'without', 'cant', 'cannot', 'bad']);
+  const SPARE_WORDS = 2;
+  const TITLE = /^\s*(?:general|jenderal|jendral|king|queen|prince|princess|pangeran|raja|ratu|sultan|emperor|empress|president|presiden|sir|lady|lord|saint|dr|mr|mrs|bung|pak|bapak|ibu|coach|prophet|pope|raden|kapten|captain)\.?\s+(?=\S)/i;
   let known = new Set();
+
+  // cries, crying, cried jadi satu bentuk
+  function stem(word) {
+    if (word.length < 4) return word;
+    const root = word.replace(/ies$|ied$/, 'y').replace(/(?:ing|ed|es|s)$/, '');
+    return root.length < 3 ? word : root.replace(/([bdgklmnprt])\1$/, '$1').replace(/e$/, '');
+  }
+  const coreOf = text => [...new Set(wordsOf(text).filter(word => !FILLER.has(word)).map(stem))];
+
+  // "a really cute dog" berisi "dog". Yang ketemu harus jawaban paling panjang, dan kata yang nyisa ga boleh banyak
+  function findLoose(q, text) {
+    const typed = coreOf(text), refuses = core => core.some(word => REFUSING.has(word));
+    if (!typed.length) return null;
+    let found = null, longest = 0;
+    for (const answer of q.answers) {
+      for (const { core } of answer.spellings) {
+        if (core.length <= longest || typed.length - core.length > SPARE_WORDS || refuses(core) !== refuses(typed)) continue;
+        if (core.every(word => typed.includes(word))) { found = answer; longest = core.length; }
+      }
+    }
+    return found;
+  }
 
   function keyFor(q, text) {
     const key = squash(text);
@@ -74,7 +101,7 @@ const Match = (() => {
       q.names.push(group.split(',').map(entry => entry.split('=')[0]));
       for (const entry of group.split(',')) {
         const spellings = entry.split('=');
-        const answer = { name: spellings[0], tier, place: place++, spellings: spellings.map(s => ({ text: s, key: keyFor(q, s), words: wordsOf(s) })) };
+        const answer = { name: spellings[0], tier, place: place++, spellings: spellings.map(s => ({ text: s, key: keyFor(q, s), words: wordsOf(s), core: q.loose && coreOf(s) })) };
         for (const s of answer.spellings) if (!q.keys.has(s.key)) q.keys.set(s.key, answer);
         if (q.last) {
           const words = spellings[0].replace(/ (Jr|III|II|IV)\.?$/, '').split(' ').map(squash);
@@ -122,7 +149,7 @@ const Match = (() => {
     return q.last ? wordsOf(text).some(word => word[0] === q.start) : squash(text).startsWith(q.start);
   }
 
-  function find(q, text) {
+  function findClose(q, text) {
     const key = keyFor(q, text);
     if (!key) return null;
     // Soal famous Henry ga bisa dijawab henry doang
@@ -137,18 +164,25 @@ const Match = (() => {
     if (elsewhere && q.cat === 'geography') return null;
     const best = (answer, rate) => ({ answer, score: answer.spellings.reduce((top, s) => Math.max(top, rate(s)), -Infinity) });
 
+    const typed = wordsOf(text);
+    // Nama orang: tiap kata harus mirip, biar Stephen King ga jadi Stephen Hawking
+    const everyWord = s => {
+      if (!q.last || typed.length < 2) return true;
+      if (!s.text) return s.key.length >= key.length - 2;
+      return typed.every(word => s.words.some(other => editDistance(word, other, 4) <= Math.ceil(word.length / 2)));
+    };
+
     if (key.length >= 4 && !elsewhere && !VAGUE.has(key)) {
       const allowed = key.length < 6 ? 1 : key.length < 10 ? 2 : 3;
       const typo = pick(q.answers.map(answer => best(answer, s => {
         if (s.key.length < 4 || Math.abs(s.key.length - key.length) > allowed || s.key.replace(/\D/g, '') !== digits) return -9;
         const gap = editDistance(key, s.key, allowed);
-        return gap <= allowed && gap / s.key.length <= 0.26 ? -gap : -9;
+        return gap <= allowed && gap / s.key.length <= 0.26 && (gap < 2 || everyWord(s)) ? -gap : -9;
       })), -3, 1);
       // Kata pendek yang cuma mirip nama belakang harus orang yang emang dikenal, biar kili ga jadi Aleksis Kivi
       if (typo && (key.length >= 6 || typo.tier < 2 || typo === 'unclear' || typo.spellings.some(s => s.text && editDistance(key, s.key) <= allowed))) return typo;
     }
 
-    const typed = wordsOf(text);
     if (typed.some(word => word.length >= 4 && !VAGUE.has(word))) {
       const partial = pick(q.answers.map(answer => best(answer, s => {
         if (!typed.every(word => s.words.some(other => sameWord(word, other)))) return 0;
@@ -167,8 +201,15 @@ const Match = (() => {
 
     if (key.length < 6 || elsewhere) return null;
     const vector = trigrams(key), most = Math.max(...vector.values());
-    const alike = s => canReach(vector, most, s.key, 0.66) && s.key.replace(/\D/g, '') === digits;
+    const alike = s => canReach(vector, most, s.key, 0.66) && s.key.replace(/\D/g, '') === digits && everyWord(s);
     return pick(q.answers.map(answer => best(answer, s => alike(s) ? cosine(vector, trigrams(s.key)) : 0)), 0.66, 0.08);
+  }
+
+  function find(q, text) {
+    const answer = findClose(q, text);
+    // Gelar di depan nama boleh ikut diketik, kayak jendral Sudirman. Soal huruf engga, soalnya gelarnya bisa ikut kehitung
+    if (!answer && q.last && !q.start && TITLE.test(text) && !/\s[ivx]+\s*$/i.test(text)) return findClose(q, text.replace(TITLE, ''));
+    return q.loose && (!answer || answer === 'unclear') ? findLoose(q, text) ?? answer : answer;
   }
 
   // Ngetik Empress Elizabeth ya tampilnya Empress Elisabeth, bukan julukannya
