@@ -9,7 +9,7 @@ const Match = (() => {
   const wordsOf = text => bare(text).replace(/['.]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
   const SERIES = 40;
   // Soal bebas: kata sambung dan kata kerja serbaguna ga dihitung, jadi "get a haircut" sama aja kayak "haircut"
-  const FILLER = new Set('a an the my your his her their our its some someone something somebody people very really too so lots lot of in on at for to with from and or get gets getting go goes going have has having make makes making do does doing be being is are was take takes taking use using give giving'.split(' '));
+  const FILLER = new Set('a an the my your his her their our its some someone something somebody people very really too so lots lot of in on at for to with from and or get gets getting go goes going have has having make makes making do does doing be being is are was take takes taking use using give giving i we you they he she it when will'.split(' '));
   const REFUSING = new Set(['no', 'not', 'never', 'dont', 'without', 'cant', 'cannot', 'bad']);
   const SPARE_WORDS = 2;
   const TITLE = /^\s*(?:general|jenderal|jendral|king|queen|prince|princess|pangeran|raja|ratu|sultan|emperor|empress|president|presiden|sir|lady|lord|saint|dr|mr|mrs|bung|pak|bapak|ibu|coach|prophet|pope|raden|kapten|captain)\.?\s+(?=\S)/i;
@@ -23,7 +23,7 @@ const Match = (() => {
   }
   const coreOf = text => wordsOf(text).filter(word => !FILLER.has(word)).map(stem);
   // Kata yang cuma nggambarin, jadi "cute dog" tetep dog
-  const DESCRIBING = new Set('big small little tiny huge old new good nice great cute pretty beautiful favourite favorite own other more many cheap expensive real buy bring see show serve play number'.split(' ').map(stem));
+  const DESCRIBING = new Set('big small little tiny huge old new good nice great cute pretty beautiful favourite favorite own other more many cheap expensive real buy bring see show serve play number wear name'.split(' ').map(stem));
   const lastOf = words => words[words.length - 1];
 
   // Kata yang nyisa setelah jawabannya diambil, atau null kalo jawabannya ga kebawa semua
@@ -185,11 +185,13 @@ const Match = (() => {
     const best = (answer, rate) => ({ answer, score: answer.spellings.reduce((top, s) => Math.max(top, rate(s)), -Infinity) });
 
     const typed = wordsOf(text);
-    // Nama orang: tiap kata harus mirip, biar Stephen King ga jadi Stephen Hawking
+    // Tiap kata harus mirip, biar Stephen King ga jadi Stephen Hawking dan pemberontakan PKI ga jadi pemberontakan Taiping
     const everyWord = s => {
-      if (!q.last || typed.length < 2) return true;
+      if (typed.length < 2) return true;
       if (!s.text) return s.key.length >= key.length - 2;
-      return typed.every(word => s.words.some(other => editDistance(word, other, 4) <= Math.ceil(word.length / 2)));
+      const near = (word, other) => editDistance(word, other, 4) <= (q.last ? Math.ceil(word.length / 2) : Math.max(1, Math.floor(word.length / 3)));
+      // spider man ditulis Spiderman
+      return typed.every(word => q.loose && (FILLER.has(word) || DESCRIBING.has(stem(word))) || !q.last && word.length > 2 && s.key.includes(word) || s.words.some(other => near(word, other)));
     };
 
     if (key.length >= 4 && !elsewhere && !VAGUE.has(key)) {
