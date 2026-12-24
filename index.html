@@ -72,6 +72,10 @@ input{font:700 clamp(20px,2.4vw,30px)/1.2 "Hanken Grotesk",Verdana,sans-serif;he
 input:focus-visible{outline:0;border-bottom-width:7px}
 input::placeholder{color:inherit;opacity:.75}
 #hint{overflow-wrap:anywhere;min-height:26px;font-weight:700;margin-top:12px}
+.busy{animation:show .2s .15s backwards}
+.busy i{display:inline-block;width:.32em;height:.32em;margin-left:.3em;border-radius:50%;background:currentColor;animation:bob .7s .15s infinite}
+.busy i:nth-child(2){animation-delay:.27s}.busy i:nth-child(3){animation-delay:.39s}
+#loading{position:fixed;left:0;right:0;bottom:24px;width:max-content;margin:auto;padding:12px 22px;border-radius:99px;background:var(--ink);color:var(--on);font-weight:700;z-index:5;box-shadow:0 0 0 4px var(--on)}
 #skip{min-height:44px;padding:8px 0;border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .shake{animation:shake .35s}
 #fixed{overflow-wrap:anywhere}#total:focus{outline:0}
@@ -100,6 +104,8 @@ input::placeholder{color:inherit;opacity:.75}
 .quake{animation:shake .5s 2}
 @keyframes rise{from{opacity:0;transform:translateY(.9em) rotate(5deg)}}
 @keyframes stamp{from{opacity:0;transform:scale(1.7) rotate(-5deg)}}
+@keyframes show{from{opacity:0}}
+@keyframes bob{40%{transform:translateY(-.45em)}}
 @keyframes pop{from{transform:scale(0) rotate(-40deg)}}
 @keyframes shake{20%{transform:translateX(-12px)}45%{transform:translateX(10px)}70%{transform:translateX(-6px)}}
 .letter{display:inline-block}.letter.drop{animation:drop .8s cubic-bezier(.2,1.5,.4,1) backwards}.letter.hop{animation:hop .6s cubic-bezier(.3,1.6,.5,1)}
@@ -155,6 +161,7 @@ h1{grid-row:auto;order:0;font-size:14.3vw}#stage>section,#stage.start #start{ord
 <p class="lead">Seven questions, 25 seconds each, loads of right answers. The rarer yours is, the rarer the creature you spot.</p>
 <div id="today"><button id="daily"></button><p id="deal" role="status"></p></div>
 <p id="free" role="status">Or play as many as you like</p><div id="cats"></div></section>
+<p id="loading" class="busy" role="status" hidden></p>
 <section id="play" hidden><div id="time" aria-hidden="true"><div id="clock"><i></i></div><span id="seconds"></span></div><h2 id="question" aria-level="1"></h2><p id="note"></p>
 <form id="bid"><input id="guess" aria-label="Your answer" aria-describedby="question note" placeholder="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
 <p id="hint" role="status"></p><p id="warn" class="heard" role="status"></p><button type="button" id="skip">Skip this one</button></section>
@@ -182,7 +189,7 @@ h1{grid-row:auto;order:0;font-size:14.3vw}#stage>section,#stage.start #start{ord
 const ROUNDS = 7, SECONDS = 25, OWN = 2, SAME_KIND = 2, HARD = 3;
 const TASTER = 'c-hotdrink';
 const DAY_MS = 86400000, FIRST_DAY = Date.UTC(2026, 11, 23), HIDDEN_DAYS = 7;
-const GIVE_UP_MS = 15000, SLOW_MS = 400;
+const GIVE_UP_MS = 15000;
 const PRICES = [10, 20, 40, 60, 80, 100];
 const BEASTS = [
   { name: 'Pigeon', img: 'pigeon', quip: 'Everyone says that one.' },
@@ -238,7 +245,7 @@ function save() {
 }
 
 let game = { screen: 'start', cat: 'all', ids: [], sales: [], left: SECONDS };
-let deadline = 0, ticker = 0, counter = 0, parade = 0, leaving = 0, starting = false, ground = 'all', place = 'stage';
+let deadline = 0, ticker = 0, counter = 0, parade = 0, leaving = 0, starting = false, checking = false, ground = 'all', place = 'stage';
 
 function shuffle(list) {
   for (let i = list.length - 1; i > 0; i--) {
@@ -292,6 +299,15 @@ function drawQuestions(cat, pool) {
   return order.map(q => q.id);
 }
 
+// Titiknya digerakin CSS doang, jadi tetep jalan walau HP-nya lagi sibuk nyari jawaban
+const BUSY_DOTS = '<i></i><i></i><i></i>';
+// Nunggu loadingnya kegambar dulu, baru lanjut ke kerjaan yang berat
+const painted = () => new Promise(done => requestAnimationFrame(() => setTimeout(done)));
+function showLoading(on) {
+  $('loading').innerHTML = on ? `Getting your questions${BUSY_DOTS}` : '';
+  $('loading').hidden = !on;
+}
+
 // Jawaban soal dari packs/ baru diambil pas soalnya kepilih, biar halamannya tetep enteng
 async function loadAnswers(ids) {
   const waiting = ids.map(id => byId[id]).filter(q => !q.names);
@@ -299,7 +315,11 @@ async function loadAnswers(ids) {
     const reply = await fetch(`packs/${pack}.json`, { signal: AbortSignal.timeout(GIVE_UP_MS) });
     if (!reply.ok) throw new Error(`Pack ${pack} ${reply.status}`);
     const answers = await reply.json();
-    for (const q of waiting.filter(q => q.pack === pack)) { q.a = answers[q.id]; Match.index(q); }
+    for (const q of waiting.filter(q => q.pack === pack)) {
+      await painted();
+      q.a = answers[q.id];
+      Match.index(q);
+    }
   }));
 }
 
@@ -404,7 +424,6 @@ function paintDaily() {
     : `Daily ${played.day}, ${totalOf(played.sales)} points. New one at midnight.${chain}`;
 }
 
-const sayIfSlow = line => setTimeout(() => { $(line).textContent = 'Getting your questions...'; }, SLOW_MS);
 // Tombol back di HP balik ke halaman depan, bukan keluar dari situsnya
 function markHistory() {
   if (!history.state?.playing) history.pushState({ playing: true }, '');
@@ -419,7 +438,8 @@ function goHome() {
 async function startDaily() {
   if (starting) return;
   starting = true;
-  const day = dayNumber(), ids = dailyIds(day), slow = sayIfSlow('deal');
+  const day = dayNumber(), ids = dailyIds(day);
+  showLoading(true);
   try {
     await loadAnswers(ids);
   } catch (e) {
@@ -427,7 +447,7 @@ async function startDaily() {
     $('deal').textContent = "Could not load today's questions. Check your connection and tap again.";
     return;
   } finally {
-    clearTimeout(slow);
+    showLoading(false);
     starting = false;
   }
   markHistory();
@@ -445,18 +465,18 @@ async function startGame(cat) {
   // Soal Daily seminggu ke depan disimpen dulu, biar ga bocor di sini
   const soon = new Set(Array.from({ length: HIDDEN_DAYS }, (_, i) => dailyIds(dayNumber() + i)).flat());
   const pool = QUESTIONS.filter(q => !soon.has(q.id) && q.id !== TASTER);
-  const line = game.screen === 'end' ? 'copied' : 'free', slow = sayIfSlow(line);
   let ids = drawQuestions(cat, pool);
+  showLoading(true);
   try {
     await loadAnswers(ids);
   } catch (e) {
     console.warn('Answers not loaded', e);
     ids = drawQuestions(cat, pool.filter(q => q.names));
   }
-  clearTimeout(slow);
+  showLoading(false);
   starting = false;
   if (ids.length < ROUNDS) {
-    $(line).textContent = 'Could not load that category. Check your connection and try again.';
+    $(game.screen === 'end' ? 'copied' : 'free').textContent = 'Could not load that category. Check your connection and try again.';
     return;
   }
   $('free').textContent = 'Or play as many as you like';
@@ -497,8 +517,26 @@ function tick() {
   if ($('warn').textContent !== warning) $('warn').textContent = warning;
   if (game.left > 0) return;
   // Waktu abis tapi jawabannya udah keketik, tetep dihitung
-  const typed = $('guess').value.trim(), { answer } = judge(typed);
-  sell(answer, typed);
+  const typed = $('guess').value.trim();
+  check(typed).then(verdict => verdict && sell(verdict.answer, typed));
+}
+
+// Waktunya berenti selama jawabannya dicek, jadi HP lemot ga rugi
+async function check(typed) {
+  const round = game, started = performance.now();
+  checking = true;
+  clearInterval(ticker);
+  $('hint').innerHTML = `<span class="busy">Checking${BUSY_DOTS}</span>`;
+  await painted();
+  checking = false;
+  // Keburu balik ke home
+  if (game !== round) return null;
+  const verdict = judge(typed);
+  if (verdict.hint && game.left > 0) {
+    deadline += performance.now() - started;
+    ticker = setInterval(tick, 100);
+  }
+  return verdict;
 }
 
 function judge(typed) {
@@ -712,19 +750,20 @@ for (const kind of ['pointerover', 'focusin'])
   });
 $('cats').addEventListener('pointerleave', startParade);
 $('guess').addEventListener('input', () => Dots.burst(1.6));
-$('bid').addEventListener('submit', e => {
+$('bid').addEventListener('submit', async e => {
   e.preventDefault();
   const typed = $('guess').value.trim();
-  if (!typed) return;
-  const { answer, hint } = judge(typed);
-  if (answer) return sell(answer, typed);
-  $('hint').textContent = hint;
+  if (!typed || checking) return;
+  const verdict = await check(typed);
+  if (!verdict) return;
+  if (verdict.answer) return sell(verdict.answer, typed);
+  $('hint').textContent = verdict.hint;
   Dots.burst(20);
   $('guess').select();
   $('bid').classList.remove('shake');
   requestAnimationFrame(() => $('bid').classList.add('shake'));
 });
-$('skip').addEventListener('click', () => sell(null));
+$('skip').addEventListener('click', () => { if (!checking) sell(null); });
 $('next').addEventListener('click', () => game.sales.length === ROUNDS ? finish() : openRound());
 // Yang dibagiin cuma skornya, jawabannya ga ikut biar ga jadi spoiler. Di HP pake lembar share bawaan
 const canShare = () => Boolean(navigator.share) && matchMedia('(pointer: coarse)').matches;
