@@ -552,6 +552,7 @@ function judge(typed) {
   if (!answer && !Match.fits(q, typed)) return { hint: q.end ? `It has to end with ${q.end.toUpperCase()}.` : `The ${q.last ? 'first or last name' : 'answer'} has to start with ${q.start.toUpperCase()}.` };
   if (!answer && q.cat === 'words') return { hint: `"${typed}" does not count here. Check the rule and the spelling.`, missed: true };
   if (!answer) return { hint: `Nothing out there called "${typed}". Look again.`, missed: true };
+  if (answer === 'unclear' && q.pair) return { hint: `"${typed}" is only half of it. Name both.` };
   if (answer === 'unclear') return { hint: `"${typed}" could be more than one. Be more specific.` };
   return { answer };
 }
@@ -590,7 +591,7 @@ function showResult() {
   show('result');
   paintGround(byId[sale.id].cat, rare);
   $('answer').textContent = sale.said;
-  $('fixed').textContent = [sale.said !== sale.name && `Also known as ${sale.name}.`, sale.price && plainText(sale.typed) !== plainText(sale.said) && `You typed "${sale.typed}".`].filter(Boolean).join(' ');
+  $('fixed').textContent = [sale.said !== sale.name && !byId[sale.id].loose && `Also known as ${sale.name}.`, sale.price && plainText(sale.typed) !== plainText(sale.said) && `You typed "${sale.typed}".`].filter(Boolean).join(' ');
   $('beast').textContent = beast.name;
   $('quip').textContent = beast.quip;
   $('next').textContent = game.sales.length === ROUNDS ? 'See the total' : 'Next question';

@@ -212,6 +212,14 @@ const Match = (() => {
         if (!typed.every(word => s.words.some(other => sameWord(word, other)))) return 0;
         return 0.5 + 0.5 * typed.join('').length / s.words.join('').length;
       })), 0.6, 0.03);
+      // Yang diminta dua nama, jadi Taylor Swift doang belum cukup. El Clasico boleh ditulis clasico
+      if (partial && q.pair) {
+        const named = s => {
+          const sides = s.text.split(/ and | & /i);
+          return sides.length < 2 ? key.length > 0.7 * s.key.length : sides.every(side => wordsOf(side).some(word => typed.some(said => sameWord(said, word))));
+        };
+        return q.answers.find(answer => answer.spellings.some(s => typed.every(word => s.words.some(other => sameWord(word, other))) && named(s))) ?? 'unclear';
+      }
       // Baahubali = film Baahubali yang paling dikenal, asal yang depannya sama ga kebanyakan kayak Mount atau Lake
       if (partial === 'unclear' && !q.last) {
         const series = q.answers.filter(answer => answer.spellings.some(s => typed.every((word, i) => s.words[i] === word)));
