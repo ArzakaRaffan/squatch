@@ -366,7 +366,6 @@ function show(screen) {
   settle();
   $('frames').hidden = screen === 'start' || screen === 'end';
   $('status').textContent = `${game.day ? `Daily ${game.day}` : CATS[game.cat].name}, ${totalOf(game.sales)} points`;
-  Dots.tense(0);
   clearInterval(parade);
   scrollTo(0, 0);
   $('frames').innerHTML = game.ids.map((_, i) => {
@@ -376,18 +375,18 @@ function show(screen) {
   }).join('');
 }
 
-function spot(rung, power) {
+function spot(rung) {
   [...$('ladder').children].forEach((item, i) => { item.className = i === rung ? 'now' : ''; });
-  Dots.show(BEASTS[rung].img, power);
+  Dots.show(BEASTS[rung].img);
 }
 
 // Di halaman depan makhluknya gantian dari yang umum ke yang langka
 function startParade() {
   if (game.screen !== 'start' || place !== 'stage') return;
   let rung = BEASTS.length - 1;
-  spot(rung, 10);
+  spot(rung);
   clearInterval(parade);
-  if (!Calm.matches) parade = setInterval(() => { rung = (rung + 1) % BEASTS.length; spot(rung, 5); }, 3200);
+  if (!Calm.matches) parade = setInterval(() => { rung = (rung + 1) % BEASTS.length; spot(rung); }, 5000);
 }
 
 function showStart() {
@@ -499,7 +498,7 @@ function openRound() {
   $('note').textContent = q.note || '';
   $('guess').value = '';
   $('hint').textContent = '';
-  Dots.show(q.img || CATS[q.cat].img, 9);
+  Dots.show(q.img || CATS[q.cat].img);
   $('guess').focus({ preventScroll: true });
   deadline = performance.now() + game.left * 1000;
   clearInterval(ticker);
@@ -511,7 +510,6 @@ function tick() {
   game.left = Math.max(0, (deadline - performance.now()) / 1000);
   $('clock').firstElementChild.style.transform = `scaleX(${game.left / SECONDS})`;
   $('clock').className = game.left < 6 ? 'late' : '';
-  Dots.tense(game.left < 6 ? (6 - game.left) * 0.42 : 0);
   $('seconds').textContent = Math.ceil(game.left);
   const warning = game.left > 10 ? '' : game.left > 5 ? '10 seconds left' : '5 seconds left';
   if ($('warn').textContent !== warning) $('warn').textContent = warning;
@@ -597,7 +595,7 @@ function showResult() {
   $('quip').textContent = beast.quip;
   $('next').textContent = game.sales.length === ROUNDS ? 'See the total' : 'Next question';
   countUp(sale.price);
-  Dots.show(beast.img, 6 + sale.price * 0.14);
+  Dots.show(beast.img);
   $('result').classList.toggle('quake', rare);
   wake($('next'));
 }
@@ -641,8 +639,8 @@ function showEnd() {
   $('total').focus({ preventScroll: true });
   document.fonts.load('100px "Dela Gothic One"').then(() => {
     if (game.screen !== 'end') return;
-    Dots.write(String(total), 14);
-    parade = setTimeout(() => Dots.show(beast.img, 8), 2600);
+    Dots.write(String(total));
+    parade = setTimeout(() => Dots.show(beast.img), 2600);
   });
 }
 
@@ -651,25 +649,25 @@ function moveArt(next) {
   place = next;
   if (next === 'stage') $('title').after($('art'));
   else $(next).querySelector('.slot').append($('art'));
-  Dots.rebase();
+  Dots.clear();
 }
 
 function cycle(rows, light, first = 0) {
   let at = first;
   clearInterval(parade);
   light(at);
-  if (!Calm.matches) parade = setInterval(() => { at = (at + 1) % rows; light(at); }, 3200);
+  if (!Calm.matches) parade = setInterval(() => { at = (at + 1) % rows; light(at); }, 5000);
 }
 const mark = (list, at) => [...$(list).children].forEach((row, i) => { row.className = i === at ? 'now' : ''; });
-const lightBeast = at => { mark('beasts', at); Dots.show(BEASTS[at].img, 5); };
-const lightField = at => { mark('fields', at); Dots.show(CATS[Object.keys(CATS)[at]].img, 5); };
+const lightBeast = at => { mark('beasts', at); Dots.show(BEASTS[at].img); };
+const lightField = at => { mark('fields', at); Dots.show(CATS[Object.keys(CATS)[at]].img); };
 
 const ENTER = {
   stage() { paintGround('all'); startParade(); },
-  try() { paintGround('general'); Dots.show('cup', 9); },
+  try() { paintGround('general'); Dots.show('cup'); },
   guide() { paintGround('history'); cycle(BEASTS.length, lightBeast); },
   patches() { paintGround('culture'); cycle(Object.keys(CATS).length, lightField, 1); },
-  tomorrow() { paintGround('all'); Dots.write(String(dayNumber()), 12); },
+  tomorrow() { paintGround('all'); Dots.write(String(dayNumber())); },
 };
 // Bagian yang aktif: yang paling bawah di antara yang atasnya udah lewat 60% tinggi layar
 function followScroll() {
@@ -731,11 +729,11 @@ $('taste').addEventListener('submit', e => {
   if (!answer) report(TASTER, typed);
   if (!answer || answer === 'unclear') {
     $('verdict').innerHTML = `<p>Nothing out there called "${safe(typed)}". Try another.</p>`;
-    return Dots.burst(20);
+    return;
   }
   const beast = BEASTS[answer.tier];
   paintGround('general', answer.tier === BEASTS.length - 1);
-  Dots.show(beast.img, 6 + PRICES[answer.tier] * 0.14);
+  Dots.show(beast.img);
   $('verdict').innerHTML = `<p>${safe(answer.name)}</p><p class="dela">${beast.name}, ${PRICES[answer.tier]}</p><p>${beast.quip}</p>`;
   $('sip').select();
 });
@@ -757,10 +755,9 @@ for (const kind of ['pointerover', 'focusin'])
   $('cats').addEventListener(kind, e => {
     if (!catUnder(e) || e.pointerType === 'touch') return;
     clearInterval(parade);
-    Dots.show(CATS[catUnder(e)].img, 5);
+    Dots.show(CATS[catUnder(e)].img);
   });
 $('cats').addEventListener('pointerleave', startParade);
-$('guess').addEventListener('input', () => Dots.burst(1.6));
 $('bid').addEventListener('submit', async e => {
   e.preventDefault();
   const typed = $('guess').value.trim();
@@ -770,7 +767,6 @@ $('bid').addEventListener('submit', async e => {
   if (verdict.answer) return sell(verdict.answer, typed);
   if (verdict.missed) report(game.ids[game.sales.length], typed);
   $('hint').textContent = verdict.hint;
-  Dots.burst(20);
   $('guess').select();
   $('bid').classList.remove('shake');
   requestAnimationFrame(() => $('bid').classList.add('shake'));

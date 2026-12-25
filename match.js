@@ -115,7 +115,7 @@ const Match = (() => {
     q.keys = new Map();
     q.names = [];
     q.firsts = new Map();
-    const lastWords = new Map();
+    const lastWords = new Map(), asked = wordsOf(q.q);
     let place = 0;
     q.a.split('|').forEach((group, tier) => {
       q.names.push(group.split(',').map(entry => entry.split('=')[0]));
@@ -125,7 +125,8 @@ const Match = (() => {
         for (const s of answer.spellings) if (!q.keys.has(s.key)) q.keys.set(s.key, answer);
         if (q.last) {
           const words = spellings[0].replace(/ (Jr|III|II|IV)\.?$/, '').split(' ').map(squash);
-          claim(lastWords, words[words.length - 1], answer);
+          // Soal bajak laut: kata pirate bukan nama belakangnya Patchy the Pirate
+          if (!asked.includes(words[words.length - 1])) claim(lastWords, words[words.length - 1], answer);
           // van Dijk sama De Bruyne ditulis utuh
           if (words.length > 2) claim(lastWords, words.slice(1).join(''), answer);
           if (words.length > 1 && !VAGUE.has(words[0])) claim(q.firsts, words[0], answer);
