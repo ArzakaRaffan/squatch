@@ -527,7 +527,8 @@ function report(id, typed) {
   const line = `${id} ${typed.toLowerCase()}`;
   if (!/(^|\.)huntsquatch\.lol$/.test(location.hostname) || reported.has(line)) return;
   reported.add(line);
-  navigator.sendBeacon('/api/miss', JSON.stringify({ id, typed }));
+  // sendBeacon diblokir sebagian browser kayak Brave. Kalo gagal ya cuma ga kecatet, gamenya jalan terus
+  fetch('/api/miss', { method: 'POST', body: JSON.stringify({ id, typed }), keepalive: true }).catch(failed => console.warn('Guess not logged', failed));
 }
 
 // Waktunya berenti selama jawabannya dicek, jadi HP lemot ga rugi

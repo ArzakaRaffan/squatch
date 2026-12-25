@@ -187,9 +187,10 @@ const Match = (() => {
     const typed = wordsOf(text);
     // Tiap kata harus mirip, biar Stephen King ga jadi Stephen Hawking dan pemberontakan PKI ga jadi pemberontakan Taiping
     const everyWord = s => {
-      if (typed.length < 2) return true;
       if (!s.text) return s.key.length >= key.length - 2;
       const near = (word, other) => editDistance(word, other, 4) <= (q.last ? Math.ceil(word.length / 2) : Math.max(1, Math.floor(word.length / 3)));
+      // Letterboxd bukan Letter, jadi satu kata juga harus mirip panjangnya
+      if (typed.length < 2) return near(key, s.key) || s.words.some(other => near(key, other));
       // spider man ditulis Spiderman
       return typed.every(word => q.loose && (FILLER.has(word) || DESCRIBING.has(stem(word))) || !q.last && word.length > 2 && s.key.includes(word) || s.words.some(other => near(word, other)));
     };
