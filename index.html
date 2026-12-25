@@ -430,6 +430,7 @@ function markHistory() {
 function goHome() {
   clearInterval(ticker);
   game = { screen: 'start', cat: 'all', ids: [], sales: [], left: SECONDS };
+  checking = false;
   showStart();
   $('daily').focus({ preventScroll: true });
 }
@@ -519,14 +520,19 @@ function tick() {
   check(typed).then(verdict => verdict && sell(verdict.answer, typed));
 }
 
-// Tebakan yang ditolak dicatet, biar ketauan jawaban bener apa yang belum ada. Cuma di situs aslinya, sekali per tebakan
-const reported = new Set();
-function report(id, typed) {
-  const line = `${id} ${typed.toLowerCase()}`;
-  if (!/(^|\.)huntsquatch\.lol$/.test(location.hostname) || reported.has(line)) return;
-  reported.add(line);
-  // sendBeacon diblokir sebagian browser kayak Brave. Kalo gagal ya cuma ga kecatet, gamenya jalan terus
-  fetch('/api/miss', { method: 'POST', body: JSON.stringify({ id, typed }), keepalive: true }).catch(failed => console.warn('Guess not logged', failed));
+// Tebakan yang ga ada di daftar ditanyain ke juri AI di server. Cuma di situs aslinya. Kalo jurinya ga bisa dihubungi ya tetep ditolak
+const JUDGE_PATIENCE_MS = 10000;
+async function appeal(q, typed) {
+  if (!/(^|\.)huntsquatch\.lol$/.test(location.hostname)) return null;
+  try {
+    const reply = await fetch('/api/judge', { method: 'POST', body: JSON.stringify({ id: q.id, typed }), signal: AbortSignal.timeout(JUDGE_PATIENCE_MS) });
+    if (!reply.ok) throw new Error(`Judge ${reply.status}`);
+    const verdict = await reply.json();
+    return verdict.ok ? Match.accept(q, typed, verdict.name, verdict.tier) : null;
+  } catch (failed) {
+    console.warn('Guess not judged', failed);
+    return null;
+  }
 }
 
 // Waktunya berenti selama jawabannya dicek, jadi HP lemot ga rugi
@@ -536,10 +542,16 @@ async function check(typed) {
   clearInterval(ticker);
   $('hint').innerHTML = `<span class="busy">Checking${BUSY_DOTS}</span>`;
   await painted();
-  checking = false;
   // Keburu balik ke home
   if (game !== round) return null;
-  const verdict = judge(typed);
+  let verdict = judge(typed);
+  if (verdict.missed) {
+    $('hint').innerHTML = `<span class="busy">Not on our list. Asking the judge${BUSY_DOTS}</span>`;
+    const answer = await appeal(byId[round.ids[round.sales.length]], typed);
+    if (game !== round) return null;
+    if (answer) verdict = { answer };
+  }
+  checking = false;
   if (verdict.hint && game.left > 0) {
     deadline += performance.now() - started;
     ticker = setInterval(tick, 100);
@@ -616,7 +628,9 @@ function finish() {
 // Contoh jawaban dari yang termahal, paling banyak sepuluh. Tiap tingkat ngambil yang paling dikenal
 const SAMPLES = [1, 1, 1, 2, 2, 2];
 function listAnswers(sale) {
-  const tiers = byId[sale.id].names;
+  const tiers = byId[sale.id].names, mine = PRICES.indexOf(sale.price);
+  // Jawaban yang dilolosin juri belum ada di daftar
+  if (sale.price && !tiers[mine].includes(sale.name)) tiers[mine].push(sale.name);
   const picked = tiers.map((names, tier) => names.filter((name, i) => i < SAMPLES[tier] || name === sale.name));
   const rows = picked.flatMap((names, tier) => names.map(name =>
     `<li${name === sale.name ? ' class="yours"' : ''}>${shape(BEASTS[tier])}<b>${safe(name)}</b><em>${PRICES[tier]}</em></li>`).reverse()).reverse();
@@ -723,11 +737,15 @@ $('title').innerHTML = [...'Squatch'].map((letter, i) => `<span class="letter dr
 $('title').addEventListener('pointerover', e => e.target.classList.contains('letter') && e.target.classList.add('hop'));
 $('title').addEventListener('animationend', e => { e.target.className = 'letter'; e.target.style.animationDelay = ''; });
 
-$('taste').addEventListener('submit', e => {
+let tasting = false;
+$('taste').addEventListener('submit', async e => {
   e.preventDefault();
-  const typed = $('sip').value.trim(), answer = typed && Match.find(byId[TASTER], typed);
-  if (!typed) return;
-  if (!answer) report(TASTER, typed);
+  const typed = $('sip').value.trim();
+  if (!typed || tasting) return;
+  tasting = true;
+  $('verdict').innerHTML = `<p class="busy">Checking${BUSY_DOTS}</p>`;
+  const answer = Match.find(byId[TASTER], typed) ?? await appeal(byId[TASTER], typed);
+  tasting = false;
   if (!answer || answer === 'unclear') {
     $('verdict').innerHTML = `<p>Nothing out there called "${safe(typed)}". Try another.</p>`;
     return;
@@ -766,7 +784,6 @@ $('bid').addEventListener('submit', async e => {
   const verdict = await check(typed);
   if (!verdict) return;
   if (verdict.answer) return sell(verdict.answer, typed);
-  if (verdict.missed) report(game.ids[game.sales.length], typed);
   $('hint').textContent = verdict.hint;
   $('guess').select();
   $('bid').classList.remove('shake');

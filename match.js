@@ -111,6 +111,8 @@ const Match = (() => {
     if (!clear) owners.set(word, other ? 'unclear' : answer);
   }
 
+  const answerOf = (q, spellings, tier, place) => ({ name: spellings[0], tier, place, spellings: spellings.map(s => ({ text: s, key: keyFor(q, s), words: wordsOf(s), core: q.loose && coreOf(s) })) });
+
   function index(q) {
     q.keys = new Map();
     q.names = [];
@@ -120,8 +122,7 @@ const Match = (() => {
     q.a.split('|').forEach((group, tier) => {
       q.names.push(group.split(',').map(entry => entry.split('=')[0]));
       for (const entry of group.split(',')) {
-        const spellings = entry.split('=');
-        const answer = { name: spellings[0], tier, place: place++, spellings: spellings.map(s => ({ text: s, key: keyFor(q, s), words: wordsOf(s), core: q.loose && coreOf(s) })) };
+        const spellings = entry.split('='), answer = answerOf(q, spellings, tier, place++);
         for (const s of answer.spellings) if (!q.keys.has(s.key)) q.keys.set(s.key, answer);
         if (q.last) {
           const words = spellings[0].replace(/ (Jr|III|II|IV)\.?$/, '').split(' ').map(squash);
@@ -255,5 +256,13 @@ const Match = (() => {
     return named.reduce((best, s) => rate(s) > rate(best) + 0.01 ? s : best).text;
   }
 
-  return { prepare, index, find, fits, saidAs };
+  // Yang dilolosin juri. Kalo nama rapinya ternyata udah ada di daftar, poinnya ikut yang di daftar
+  function accept(q, text, name, tier) {
+    const known = q.keys.get(keyFor(q, name));
+    const answer = known && known !== 'unclear' ? known : answerOf(q, [name], tier, q.answers.length);
+    q.keys.set(keyFor(q, text), answer);
+    return answer;
+  }
+
+  return { prepare, index, find, fits, saidAs, accept };
 })();
