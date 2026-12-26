@@ -1,12 +1,12 @@
 {
-"ge-a":"China,Canada,India,Australia,Russia,Indonesia,South Korea,Argentina,Malaysia|Saudi Arabia,South Africa,Nigeria,Austria,Colombia,Cuba,Croatia,Kenya,North Korea,Jamaica,Romania,Syria,Cambodia,Sri Lanka,Ghana|Algeria,Tunisia,Venezuela,Bolivia,Serbia,Mongolia,Ethiopia,Bulgaria,Slovakia,Slovenia,Panama,Costa Rica,Libya,Somalia,Angola,Uganda,Tanzania,Albania,Armenia,Estonia|Lithuania,Georgia,Bosnia and Herzegovina=Bosnia,Latvia,Andorra,Moldova,North Macedonia=Macedonia,Malta=Pulau Malta,Namibia,Botswana,Zambia,Eritrea,Mauritania,Rwanda,Guinea,Gambia|Liberia,Papua New Guinea,Guyana,Equatorial Guinea,Nicaragua,Guatemala,Dominica,Antigua and Barbuda,Tonga|Samoa,Grenada,Saint Lucia,Micronesia",
+"ge-a":"China,Canada,India,Australia,Russia,Indonesia,South Korea,Argentina,Malaysia|Saudi Arabia,South Africa,Nigeria,Austria,Colombia,Cuba,Croatia,Kenya,North Korea,Jamaica,Romania,Syria,Cambodia,Sri Lanka,Ghana|Bulgaria,Algeria,Tunisia,Venezuela,Bolivia,Serbia,Mongolia,Ethiopia,Slovakia,Slovenia,Panama,Costa Rica,Libya,Somalia,Angola,Uganda,Tanzania,Albania,Armenia,Estonia|Malta=Pulau Malta,Lithuania,Georgia,Bosnia and Herzegovina=Bosnia,Latvia,Andorra,Moldova,North Macedonia=Macedonia,Namibia,Botswana,Zambia,Eritrea,Mauritania,Rwanda,Guinea,Gambia|Liberia,Papua New Guinea,Guyana,Equatorial Guinea,Nicaragua,Guatemala,Dominica,Antigua and Barbuda,Tonga|Samoa,Grenada,Saint Lucia,Micronesia",
 "ge-d":"Thailand,Switzerland|Poland,Ireland=Airlan=Airlann=Auld Sod=Britannia Minor=Eire=Fodhla=Irland=Island of Ireland|Finland,New Zealand|Iceland|Scotland,England|Chad",
 "ge-e":"France,Singapore|Greece,Ukraine,Chile|Palestine,Zimbabwe,Mozambique|Cape Verde=Cabo Verde,Sierra Leone|Suriname,Belize|Sao Tome and Principe",
 "ge-i":"Brunei,Haiti|Mali,Burundi|Djibouti|Malawi|Eswatini,Fiji|Kiribati",
 "ge-n":"Japan,Spain,Sweden|Iran,Pakistan,Afghanistan,Taiwan,Lebanon|Jordan,Cameroon,Kazakhstan,Uzbekistan,Yemen,Oman,Bahrain|Sudan,Azerbaijan,Kyrgyzstan,Liechtenstein,Benin|Tajikistan,Bhutan,Turkmenistan|Gabon,South Sudan",
-"ge-o":"Mexico,Morocco|Monaco,Congo=Republic of the Congo|DR Congo=Democratic Republic of the Congo,Montenegro,San Marino|Burkina Faso,Togo|Lesotho,Trinidad and Tobago|Kosovo",
-"ge-r":"Qatar|Ecuador|Myanmar,Madagascar|Niger|East Timor|El Salvador",
-"ge-s":"United States=US,Netherlands|Philippines,United Arab Emirates,Wales,Laos|Maldives,Belarus,Cyprus=Island of Cyprus=Yadnana=Siprus,Honduras,Mauritius,Comoros|Bahamas,Seychelles,Barbados,Solomon Islands|Saint Kitts and Nevis,Marshall Islands|Saint Vincent and the Grenadines",
+"ge-o":"Mexico,Morocco|Monaco,Congo=Republic of the Congo|San Marino,DR Congo=Democratic Republic of the Congo,Montenegro|Burkina Faso,Togo|Lesotho,Trinidad and Tobago|Kosovo",
+"ge-r":"Qatar|Ecuador|Madagascar,Myanmar|Niger|East Timor|El Salvador",
+"ge-s":"United States=US,Netherlands|Philippines,United Arab Emirates,Wales,Laos|Cyprus=Island of Cyprus=Yadnana=Siprus,Maldives,Belarus,Honduras,Mauritius,Comoros|Bahamas,Seychelles,Barbados,Solomon Islands|Saint Kitts and Nevis,Marshall Islands|Saint Vincent and the Grenadines",
 "ge-u":"Peru|Guinea-Bissau|Nauru|Vanuatu|Palau|Tuvalu",
 "ge-y":"Germany|Italy,Turkey|Norway,Hungary|Uruguay|Vatican City|Paraguay"
 }
