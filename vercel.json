@@ -1,5 +1,6 @@
 {
   "functions": {
-    "api/judge.mjs": { "includeFiles": "questions.js", "maxDuration": 15 }
+    "api/judge.mjs": { "includeFiles": "questions.js", "maxDuration": 15 },
+    "api/count.mjs": { "includeFiles": "questions.js" }
   }
 }

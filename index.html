@@ -428,6 +428,7 @@ function markHistory() {
   if (!history.state?.playing) history.pushState({ playing: true }, '');
 }
 function goHome() {
+  countPicks();
   clearInterval(ticker);
   game = { screen: 'start', cat: 'all', ids: [], sales: [], left: SECONDS };
   checking = false;
@@ -522,8 +523,9 @@ function tick() {
 
 // Tebakan yang ga ada di daftar ditanyain ke juri AI di server. Cuma di situs aslinya. Kalo jurinya ga bisa dihubungi ya tetep ditolak
 const JUDGE_PATIENCE_MS = 10000;
+const ON_SITE = /(^|\.)huntsquatch\.lol$/.test(location.hostname);
 async function appeal(q, typed) {
-  if (!/(^|\.)huntsquatch\.lol$/.test(location.hostname)) return null;
+  if (!ON_SITE) return null;
   try {
     const reply = await fetch('/api/judge', { method: 'POST', body: JSON.stringify({ id: q.id, typed }), signal: AbortSignal.timeout(JUDGE_PATIENCE_MS) });
     if (!reply.ok) throw new Error(`Judge ${reply.status}`);
@@ -534,6 +536,17 @@ async function appeal(q, typed) {
     return null;
   }
 }
+
+// Jawaban yang kepilih diitung di server, biar nanti poinnya bisa ngikutin pemain beneran. Yang udah dikirim ditandain, jadi Daily yang dilanjutin ga keitung dua kali
+function countPicks() {
+  const fresh = game.sales.filter(sale => sale.price && !sale.counted);
+  if (!ON_SITE || !fresh.length) return;
+  for (const sale of fresh) sale.counted = true;
+  save();
+  const picks = fresh.map(({ id, name }) => ({ id, name }));
+  fetch('/api/count', { method: 'POST', body: JSON.stringify(picks), keepalive: true }).catch(failed => console.warn('Answers not counted', failed));
+}
+addEventListener('pagehide', countPicks);
 
 // Waktunya berenti selama jawabannya dicek, jadi HP lemot ga rugi
 async function check(typed) {
@@ -614,6 +627,7 @@ function showResult() {
 }
 
 function finish() {
+  countPicks();
   if (game.day) {
     game.record = `Daily ${game.day}. ${inARow(streakNow())} New one at midnight.`;
     return showEnd();

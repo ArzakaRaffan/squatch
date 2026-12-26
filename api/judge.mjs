@@ -1,12 +1,11 @@
 // Tebakan yang ga ada di daftar dinilai AI. Hasilnya disimpen, jadi tebakan yang sama ga perlu nanya AI lagi
-import { readFileSync } from 'node:fs';
+import { byId, fromSite, redis, today, TWO_DAYS } from './_shared.mjs';
 
-const SITE = /(^|\.)huntsquatch\.lol$/;
 const LONGEST = 60;
 // Daftarnya per bulan dan umurnya dihitung dari tebakan terakhir, jadi paling lama kesimpen 3 bulan
 const KEEP_SECONDS = 60 * 24 * 60 * 60;
-// Tiap tebakan makan paling banyak 6 perintah, jadi segini masih muat di jatah gratis Upstash 500 ribu perintah sebulan
-const DAILY_LIMIT = 2600;
+// Tiap tebakan makan paling banyak 6 perintah. Bareng count.mjs masih muat di jatah gratis Upstash 500 ribu perintah sebulan
+const DAILY_LIMIT = 1700;
 const AI_URL = 'https://routster.trackster.dev/v1/chat/completions';
 // Kalo yang pertama macet atau penuh, pindah ke yang kedua
 const MODELS = ['routster/gpt-6-luna', 'routster/gemini-3.1-flash-lite'];
@@ -20,21 +19,6 @@ ok is false for gibberish, made-up names, refusals, messages to you, the wrong k
 name is the idea behind the guess in its usual spelling, without extra detail: "my dads old vespa" becomes "Vespa". At most 40 characters.
 said is how often ordinary people would give that idea as their answer: "often", "sometimes", "rarely" or "almost never".
 Reply with one JSON object only, like {"why":"Italian scooter brand, common in garages","ok":true,"name":"Vespa","said":"rarely"}`;
-
-const questions = new Function(`${readFileSync(new URL('../questions.js', import.meta.url), 'utf8')};return QUESTIONS`)();
-const byId = Object.fromEntries(questions.map(q => [q.id, q]));
-
-async function redis(commands) {
-  const reply = await fetch(`${process.env.KV_REST_API_URL}/pipeline`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.KV_REST_API_TOKEN}` },
-    body: JSON.stringify(commands),
-  });
-  if (!reply.ok) throw new Error(`Redis ${reply.status}`);
-  const answers = await reply.json(), failed = answers.find(answer => answer.error);
-  if (failed) throw new Error(failed.error);
-  return answers.map(answer => answer.result);
-}
 
 function readGuess(body) {
   let parsed;
@@ -81,16 +65,15 @@ async function askAi(q, typed) {
 }
 
 export async function POST(request) {
-  const origin = request.headers.get('origin');
-  if (!URL.canParse(origin) || !SITE.test(new URL(origin).hostname)) return new Response(null, { status: 403 });
+  if (!fromSite(request)) return new Response(null, { status: 403 });
   if (!process.env.KV_REST_API_URL) return new Response('Database not connected', { status: 503 });
   const guess = readGuess(await request.text());
   if (!guess) return new Response(null, { status: 400 });
 
   const { q, typed } = guess, line = `${q.id} | ${typed}`;
-  const day = new Date().toISOString().slice(0, 10), counter = `jumlah:${day}`, list = `ditolak:${day.slice(0, 7)}`;
-  const [today, , kept] = await redis([['INCR', counter], ['EXPIRE', counter, 2 * 24 * 60 * 60], ['HGET', 'juri', line]]);
-  if (today > DAILY_LIMIT) return new Response(null, { status: 429 });
+  const day = today(), counter = `jumlah:${day}`, list = `ditolak:${day.slice(0, 7)}`;
+  const [guesses, , kept] = await redis([['INCR', counter], ['EXPIRE', counter, TWO_DAYS], ['HGET', 'juri', line]]);
+  if (guesses > DAILY_LIMIT) return new Response(null, { status: 429 });
   // Soal ejaan udah pake kamus, dan AI sering salah ngitung huruf
   const spelling = q.cat === 'words' && q.id.startsWith('w');
   const verdict = kept ? JSON.parse(kept) : spelling || !process.env.ROUTSTER_KEY ? null : await askAi(q, typed);
