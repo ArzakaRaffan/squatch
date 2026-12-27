@@ -81,10 +81,14 @@ const Match = (() => {
 
   // Itungan kasar yang murah: kalo potongan yang sama aja kurang, kemiripannya pasti di bawah least
   function canReach(vector, most, key, least) {
-    const padded = `  ${key} `;
+    const padded = `  ${key} `, grams = padded.length - 2, needed = least * Math.sqrt(vector.size * grams);
     let shared = 0;
-    for (let i = 0; i < padded.length - 2; i++) if (vector.has(padded.slice(i, i + 3))) shared++;
-    return shared * most >= least * Math.sqrt(vector.size * (padded.length - 2));
+    for (let i = 0; i < grams; i++) {
+      if (vector.has(padded.slice(i, i + 3))) shared++;
+      // Sisanya cocok semua juga udah ga bakal nyampe
+      else if ((shared + grams - i - 1) * most < needed) return false;
+    }
+    return shared * most >= needed;
   }
 
   // Berhenti duluan kalo dua baris berturut-turut udah lewat batas, soalnya hasilnya ga mungkin turun lagi
@@ -154,7 +158,7 @@ const Match = (() => {
 
   // africa ~ african, tapi mali bukan malicious
   const sameWord = (a, b) => a === b || (Math.min(a.length, b.length) >= 5
-    && ((Math.abs(a.length - b.length) <= 2 && (a.startsWith(b) || b.startsWith(a))) || (a.length >= 6 && editDistance(a, b, 1) <= 1)));
+    && ((Math.abs(a.length - b.length) <= 2 && (a.startsWith(b) || b.startsWith(a))) || (a.length >= 6 && Math.abs(a.length - b.length) <= 1 && editDistance(a, b, 1) <= 1)));
 
   // Yang menang harus jelas; kalo dua jawaban sama kuat, menang yang jauh lebih terkenal. Kalo masih imbang, pemain diminta lebih spesifik
   function pick(scored, least, margin) {
@@ -190,7 +194,11 @@ const Match = (() => {
     // Tiap kata harus mirip, biar Stephen King ga jadi Stephen Hawking dan pemberontakan PKI ga jadi pemberontakan Taiping
     const everyWord = s => {
       if (!s.text) return s.key.length >= key.length - 2;
-      const near = (word, other) => editDistance(word, other, 4) <= (q.last ? Math.ceil(word.length / 2) : Math.max(1, Math.floor(word.length / 3)));
+      const near = (word, other) => {
+        const allowed = q.last ? Math.ceil(word.length / 2) : Math.max(1, Math.floor(word.length / 3));
+        // Beda panjangnya aja udah kelewat, jadi ga usah dihitung
+        return (allowed > 4 || Math.abs(word.length - other.length) <= allowed) && editDistance(word, other, 4) <= allowed;
+      };
       // Letterboxd bukan Letter, jadi satu kata juga harus mirip panjangnya
       if (typed.length < 2) return near(key, s.key) || s.words.some(other => near(key, other));
       // spider man ditulis Spiderman
