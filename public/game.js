@@ -309,6 +309,7 @@ async function startGame(cat) {
   openRound();
 }
 
+let opening;
 function openRound() {
   if (isBehind()) return goHome();
   const q = byId[game.ids[game.sales.length]];
@@ -327,7 +328,8 @@ function openRound() {
   Dots.show(q.img || CATS[q.cat].img);
   $('guess').focus({ preventScroll: true });
   // Servernya nyiapin jawaban soal ini dari sekarang, sekalian nyatet kapan soal Daily-nya dibuka
-  ask(...askedNow()).catch(failed => console.warn('Question not opened', failed));
+  opening = ask(...askedNow());
+  opening.catch(failed => console.warn('Question not opened', failed));
   deadline = performance.now() + game.left * 1000;
   refund = REFUND_MS;
   clearInterval(ticker);
@@ -354,7 +356,7 @@ const busyLine = text => { $('hint').innerHTML = `<span class="busy">${text}${BU
 
 // last: waktunya abis atau soalnya dilewatin, jadi hasilnya langsung final
 async function settle(typed, last = false) {
-  const round = game, started = performance.now();
+  const round = game, started = performance.now(), opener = askedNow(), guess = askedNow({ typed, last });
   checking = true;
   clearInterval(ticker);
   if (typed) busyLine('Checking');
@@ -362,7 +364,9 @@ async function settle(typed, last = false) {
   await painted();
   let verdict;
   try {
-    verdict = await ask(...askedNow({ typed, last }));
+    // Jawaban Daily cuma kecatet kalo soalnya udah kebuka di server, jadi ditungguin dulu
+    if (round.day) await opening.catch(() => ask(...opener));
+    verdict = await ask(...guess);
   } catch (failed) {
     console.warn('Guess not checked', failed);
     verdict = last ? { sale: NO_SALE } : { hint: 'Could not check that. Look at your connection and submit again.' };
