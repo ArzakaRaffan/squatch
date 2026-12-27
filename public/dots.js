@@ -2,7 +2,7 @@
 const Calm = { query: matchMedia('(prefers-reduced-motion: reduce)'), still: false, get matches() { return this.still || this.query.matches; } };
 
 // Gambar dipecah jadi titik cetak (halftone) kayak papan lampu: tiap titik diem di tempatnya, yang berubah cuma ukuran sama warnanya.
-// Abis gambarnya jadi, semuanya diem biar pemain ga pusing.
+// Abis gambarnya jadi, satu kilau lewat kayak foil kena lampu, terus semuanya diem biar pemain ga pusing.
 const Dots = (() => {
   const canvas = document.getElementById('dots'), art = document.getElementById('art');
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false });
@@ -12,11 +12,14 @@ const Dots = (() => {
   }
 
   // Gambarnya jadi dari kiri atas ke kanan bawah: SPREAD jarak titik pertama sama terakhir, GROW lama satu titik berubah
-  const FIELDS = 6, SPREAD = 220, GROW = 240, FLOOD = 600;
+  const FIELDS = 6, SPREAD = 260, GROW = 260, FLOOD = 700;
+  // Kilaunya jalan miring dari kiri atas, mulai pas gambarnya udah hampir jadi
+  const GLINT_AT = 420, GLINT = 900, FULL = GLINT_AT + GLINT;
+  const MOST_DOTS = 15000;
   const images = {}, click = { x: 0, y: 0 };
   let dots = [], points = new Float32Array(0), wave = 1;
   let width = 0, height = 0, spare = 0, tall = 0, ratio = 1, now = 0, ticket = 0, redraw = null, wipe = null, started = 0, drawnAt = '';
-  let palette = { ink: '#14110f', accent: '#ff2a1a', dark: false, backing: null };
+  let palette = { ink: '#ffc9b6', accent: '#ff7a45', dark: true, backing: null };
 
   function build(vertex, fragment) {
     const program = gl.createProgram();
@@ -33,8 +36,9 @@ const Dots = (() => {
   let dotProgram, wipeProgram, pointBuffer, screenBuffer, anchorY = 0;
   function setup() {
     dotProgram = build(
-      'attribute vec2 spot; attribute float size; attribute vec3 color; uniform vec3 view; uniform vec4 under; varying vec3 ink; varying float wide;' +
-      'void main() { gl_Position = vec4(spot / view.xy * vec2(2, -2) + vec2(-1, 1), 0, 1); wide = (size + under.a) * view.z + 1.0; gl_PointSize = wide; ink = under.a > 0.0 ? under.rgb : color; }',
+      'attribute vec2 spot; attribute float size; attribute vec3 color; uniform vec3 view; uniform vec4 under; uniform vec3 glint; varying vec3 ink; varying float wide;' +
+      'void main() { gl_Position = vec4(spot / view.xy * vec2(2, -2) + vec2(-1, 1), 0, 1); wide = (size + under.a) * view.z + 1.0; gl_PointSize = wide; float shine = glint.z * (1.0 - smoothstep(0.0, glint.y, abs(spot.x + spot.y * 0.5 - glint.x)));' +
+      'ink = under.a > 0.0 ? under.rgb : mix(color, vec3(1.0, 0.98, 0.94), shine * 0.85); }',
       'varying vec3 ink; varying float wide;' +
       'void main() { float far = length(gl_PointCoord - 0.5) * wide; float a = clamp((wide - 1.0) * 0.5 - far + 0.5, 0.0, 1.0); gl_FragColor = vec4(ink * a, a); }');
     wipeProgram = build(
@@ -93,8 +97,11 @@ const Dots = (() => {
     }
   }
 
-  function sample(box, paint, realColor) {
-    const step = Math.max(3.6, Math.sqrt(box.width * box.height / 9200));
+  // Sisi yang kena cahaya lebih putih, sisi gelapnya lebih pekat
+  const foil = (ink, white, lit) => ink.map((part, c) => lit > 0.6 ? part + (white[c] - part) * (lit - 0.6) * 1.1 : part * (0.72 + lit * 0.466));
+
+  function sample(box, paint, realColor, glow) {
+    const step = Math.max(3.6, Math.sqrt(box.width * box.height / MOST_DOTS));
     const w = Math.floor(box.width / step * 2), h = Math.floor(box.height / step * 2);
     const small = document.createElement('canvas');
     small.width = w; small.height = h;
@@ -106,7 +113,7 @@ const Dots = (() => {
     const radius = Math.max(2, Math.round(Math.min(w, h) * 0.035));
     for (let pass = 0; pass < 3; pass++) blur(relief, w, h, radius);
 
-    const ink = rgb(palette.ink), accent = rgb(palette.accent), found = [];
+    const ink = rgb(palette.ink), accent = rgb(palette.accent), white = [1, 0.98, 0.94], found = [];
     for (let row = 0; row * 0.866 * 2 < h - 2; row++) for (let col = 0; col * 2 < w - 2; col++) {
       const px = Math.floor(col * 2 + (row % 2) + 1), py = Math.floor(row * 0.866 * 2 + 1), at = py * w + px;
       if (px > w - 2) continue;
@@ -117,15 +124,15 @@ const Dots = (() => {
       const light = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
       const slopeX = (relief[at - 1] - relief[at + 1]) * radius * 2.6, slopeY = (relief[at - w] - relief[at + w]) * radius * 2.6;
       const lit = limit(0.5 + ((slopeX * -0.5 + slopeY * -0.65 + 0.57) / Math.hypot(slopeX, slopeY, 1) - 0.57) * 0.85);
-      const red = r > 150 && r - Math.max(g, b) > 90, white = light > 0.72 && !red;
-      let cover = red ? 0.9 : white ? 0.35 + lit * 0.75 : (1 - light) * (palette.dark ? 0.25 + lit * 1.1 : 1.3 - lit * 0.95);
+      const red = r > 150 && r - Math.max(g, b) > 90, bright = light > (palette.dark ? 0.62 : 0.72) && !red;
+      let cover = red ? 0.9 : bright ? 0.35 + lit * 0.75 : palette.dark ? (1 - light) ** 1.7 * (0.2 + lit * 1.2) : (1 - light) * (1.3 - lit * 0.95);
       if (realColor) cover = 0.55 + lit * 0.5;
       if (cover < 0.05) continue;
       cover = Math.min(1, cover) * inside;
       found.push({
         x: box.left + (col + (row % 2) / 2 + 0.5) * step, y: box.top + (row * 0.866 + 0.5) * step,
         size: step * 1.12 * Math.sqrt(cover),
-        color: realColor ? [r / 255, g / 255, b / 255] : red ? accent : white ? [1, 0.98, 0.94] : ink,
+        color: realColor ? [r / 255, g / 255, b / 255] : red ? accent : bright ? glow ?? white : palette.dark ? foil(ink, white, lit) : ink,
       });
     }
     return found;
@@ -170,15 +177,15 @@ const Dots = (() => {
     send(sample(art.getBoundingClientRect(), (brush, w, h) => {
       const fit = Math.min(w / image.width, h / image.height) * 0.96;
       brush.drawImage(image, (w - image.width * fit) / 2, (h - image.height * fit) / 2, image.width * fit, image.height * fit);
-    }, name.startsWith('flag-')));
+    }, name.startsWith('flag-'), name === 'squatch' ? rgb(palette.accent) : null));
   }
 
   function write(text) {
     ticket++;
     redraw = () => write(text);
     send(sample(art.getBoundingClientRect(), (brush, w, h) => {
-      brush.font = '100px "Dela Gothic One", Impact, sans-serif';
-      brush.font = `${100 * Math.min(w * 0.94 / brush.measureText(text).width, h / 110)}px "Dela Gothic One", Impact, sans-serif`;
+      brush.font = '100px Limelight, Georgia, serif';
+      brush.font = `${100 * Math.min(w * 0.94 / brush.measureText(text).width, h / 110)}px Limelight, Georgia, serif`;
       brush.textAlign = 'center'; brush.textBaseline = 'middle';
       brush.fillStyle = '#111';
       brush.fillText(text, w / 2, h / 2);
@@ -213,7 +220,7 @@ const Dots = (() => {
       if (age >= 1) { document.body.style.backgroundColor = wipe.color; wipe = null; }
     }
     // Pas halaman discroll, titiknya ikut geser bareng tempat gambarnya
-    const slide = art.getBoundingClientRect().top - anchorY, age = now - started;
+    const box = art.getBoundingClientRect(), slide = box.top - anchorY, age = now - started;
     let used = 0;
     for (const dot of dots) {
       if (wave < 1) settleDot(dot, age);
@@ -221,7 +228,7 @@ const Dots = (() => {
       points[used++] = dot.x; points[used++] = dot.y + slide + spare; points[used++] = dot.size;
       for (let c = 0; c < 3; c++) points[used++] = dot.color[c];
     }
-    wave = Calm.matches ? 1 : limit(age / (SPREAD + GROW));
+    wave = Calm.matches ? 1 : limit(age / FULL);
     gl.useProgram(dotProgram);
     gl.bindBuffer(gl.ARRAY_BUFFER, pointBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, points.subarray(0, used), gl.DYNAMIC_DRAW);
@@ -231,6 +238,9 @@ const Dots = (() => {
       gl.vertexAttribPointer(slot, parts, gl.FLOAT, false, FIELDS * 4, offset);
     });
     gl.uniform3f(gl.getUniformLocation(dotProgram, 'view'), width, tall, ratio);
+    const band = box.width * 0.16, from = box.left + (box.top + spare) * 0.5 - band;
+    const reach = box.width + box.height * 0.5 + band * 2, shine = Calm.matches || age < GLINT_AT || wave === 1 ? 0 : 1;
+    gl.uniform3f(gl.getUniformLocation(dotProgram, 'glint'), from + reach * (age - GLINT_AT) / GLINT, band, shine);
     const under = gl.getUniformLocation(dotProgram, 'under');
     // Alas sewarna latar, biar judul di belakang ga tembus lewat sela titik
     if (palette.backing) {

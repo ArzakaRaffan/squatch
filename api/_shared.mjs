@@ -1,11 +1,17 @@
-// Dipake judge.mjs sama count.mjs. Nama yang diawali garis bawah ga dijadiin alamat sama Vercel
+// Dipake semua file di api/. Nama yang diawali garis bawah ga dijadiin alamat sama Vercel
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { makeReferee } from '../referee.mjs';
 
-const SITE = /(^|\.)huntsquatch\.lol$/;
-export const TWO_DAYS = 2 * 24 * 60 * 60;
+const SITE = /(^|\.)(huntsquatch\.lol|vercel\.app)$/;
+const TWO_DAYS = 2 * 24 * 60 * 60;
+const LONGEST_BODY = 4000;
+// Satu alamat paling banyak segini permintaan per menit. Diitung di memori doang, jadi ga makan jatah Redis
+const PER_MINUTE = 90;
 
-const questions = new Function(`${readFileSync(new URL('../questions.js', import.meta.url), 'utf8')};return QUESTIONS`)();
-export const byId = Object.fromEntries(questions.map(q => [q.id, q]));
+const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const bank = new Function(`${read('questions.js')};${read('daily.js')};${read('match.js')};return { QUESTIONS, COUNTRY_NAMES, DAILY, Match }`)();
+export const referee = makeReferee({ ...bank, readPack: async pack => JSON.parse(read(`packs/${pack}.json`)) });
 
 export async function redis(commands) {
   const reply = await fetch(`${process.env.KV_REST_API_URL}/pipeline`, {
@@ -19,9 +25,65 @@ export async function redis(commands) {
   return answers.map(answer => answer.result);
 }
 
-export function fromSite(request) {
+function fromSite(request) {
   const origin = request.headers.get('origin');
   return URL.canParse(origin) && SITE.test(new URL(origin).hostname);
 }
 
+// IP-nya diacak dulu dan gantian tiap hari, jadi yang kesimpen ga bisa dibalikin ke orangnya. IPv6 dilihat depannya aja, soalnya belakangnya gampang diganti
+function callerOf(request) {
+  const ip = request.headers.get('x-real-ip') ?? '';
+  const home = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
+  return createHmac('sha256', process.env.KV_REST_API_TOKEN).update(`${today()} ${home}`).digest('hex').slice(0, 16);
+}
+
+let minute = 0;
+const recent = new Map();
+function isFlooding(caller) {
+  const thisMinute = Math.floor(Date.now() / 60000);
+  if (thisMinute !== minute) recent.clear();
+  minute = thisMinute;
+  recent.set(caller, (recent.get(caller) ?? 0) + 1);
+  return recent.get(caller) > PER_MINUTE;
+}
+
+// Isi kirimannya kalo lolos semua pemeriksaan, atau jawaban penolakannya
+export async function receive(request) {
+  if (!fromSite(request)) return { refusal: new Response(null, { status: 403 }) };
+  if (!process.env.KV_REST_API_URL) return { refusal: new Response('Database not connected', { status: 503 }) };
+  const caller = callerOf(request);
+  if (isFlooding(caller)) return { refusal: new Response(null, { status: 429 }) };
+  const body = await request.text();
+  if (body.length > LONGEST_BODY) return { refusal: new Response(null, { status: 413 }) };
+  try {
+    return { caller, sent: JSON.parse(body) };
+  } catch {
+    return { refusal: new Response(null, { status: 400 }) };
+  }
+}
+
+// Jatah harian buat semua orang dan buat satu alamat. Perintah extra numpang di kiriman yang sama
+export async function spend(kind, caller, limits, extra = []) {
+  const quota = `jatah:${today()}`;
+  const [all, own, ...rest] = await redis([['HINCRBY', quota, kind, 1], ['HINCRBY', quota, `${kind} ${caller}`, 1], ...extra]);
+  if (all === 1) await redis([['EXPIRE', quota, TWO_DAYS]]);
+  return { over: all > limits.all || own > limits.each, rest };
+}
+
 export const today = () => new Date().toISOString().slice(0, 10);
+
+// Ketikan pemain yang udah rapi, atau null kalo bentuknya ngaco
+const LONGEST = 60;
+export function readTyped(typed) {
+  if (typeof typed !== 'string' || typed.length > LONGEST) return null;
+  return typed.normalize('NFKC').replace(/[\p{C}\s]+/gu, ' ').trim();
+}
+
+// Tiap jawaban dipilih berapa pemain, buat nentuin poinnya nanti. Soal coba-coba di halaman depan ga diitung
+const PICKS_PER_DAY = 3000, TASTER = 'c-hotdrink';
+let picked = { day: '', count: 0 };
+export function pickOf(id, sale) {
+  if (picked.day !== today()) picked = { day: today(), count: 0 };
+  if (!sale?.price || id === TASTER || ++picked.count > PICKS_PER_DAY) return [];
+  return [['HINCRBY', `dipilih:${id}`, sale.name, 1]];
+}

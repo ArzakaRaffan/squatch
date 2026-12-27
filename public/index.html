@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squatch</title>
+<meta name="description" content="Seven questions, loads of right answers. Say what nobody else would and spot a Squatch.">
+<meta property="og:title" content="Squatch">
+<meta property="og:description" content="Seven questions, loads of right answers. Everyone says pigeon. Don't.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.huntsquatch.lol/">
+<meta property="og:image" content="https://www.huntsquatch.lol/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Squatch drawn in dots under its name, on dark red.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://www.huntsquatch.lol/">
+<meta name="theme-color" content="#560f24">
+<meta name="claude:search" content="Squatch is a replayable trivia game similar to Krillion and TopBinz. Play the Daily, seven questions that are the same for everyone that day, or unlimited games by category. Each game has seven timed questions with many correct answers, and rarer answers score more: Pigeon, Fox, Owl, Narwhal, Snow Leopard, then Squatch. Categories cover football, basketball, music, geography, history, world culture, general knowledge and words. Art Deco look, with every creature drawn in halftone dots.">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch-icon.png">
+<link rel="preload" href="fonts/limelight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<noscript><p id="noscript">Squatch needs JavaScript to run. Turn it on and reload the page.</p></noscript>
+<main>
+<header><button id="brand">Squatch</button><span id="status"></span></header>
+<div id="stage"><h1 id="title" aria-label="Squatch"></h1><div id="art"></div>
+<section id="start"><div id="pitch"><h2>Everyone says pigeon.</h2>
+<p class="lead">Seven questions, 25 seconds each, loads of right answers. The rarer yours is, the rarer the creature you spot.</p>
+<div id="today"><button id="daily"></button><p id="deal" role="status"></p></div></div>
+<div id="menu"><p id="free" role="status">Or play as many as you like</p><div id="cats"></div></div></section>
+<p id="loading" class="busy" role="status" hidden></p>
+<section id="play" hidden><div id="time" aria-hidden="true"><div id="clock"><i></i></div><span id="seconds"></span></div><h2 id="question" aria-level="1"></h2><p id="note"></p>
+<form id="bid"><input id="guess" aria-label="Your answer" aria-describedby="question note" placeholder="Your answer" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
+<p id="hint" role="status"></p><p id="warn" class="heard" role="status"></p><button type="button" id="skip">Skip this one</button></section>
+<section id="result" hidden><div aria-live="polite"><h2 id="answer" aria-level="1"></h2><p id="fixed"></p><p class="show" id="beast"></p><p class="show" id="price"></p><p id="quip"></p></div><button id="next">Next question</button></section>
+<section id="end" hidden><h2 id="total" tabindex="-1" aria-level="1"></h2><p id="best"></p><div class="row"><button id="again">Play again</button><button id="change" class="plain">Change category</button></div><p id="copied" role="status"></p><ol id="catalogue"></ol></section></div>
+<ol id="ladder" aria-label="Creatures, from common to rare"></ol>
+<div id="frames" hidden></div>
+</main>
+<div id="tour">
+<div id="ticker"><div aria-hidden="true"><p></p><p></p></div><button id="freeze">Stop motion</button></div>
+<section class="stop" id="try" aria-labelledby="drink"><div><h2 id="drink">Go on. Name a hot drink.</h2><p class="lead">Coffee counts. So does anything they drink where you grew up.</p>
+<form id="taste"><input id="sip" aria-label="Name a hot drink" placeholder="Your drink" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
+<div id="verdict" role="status"></div></div><div class="slot"></div></section>
+<section class="stop" id="guide" aria-labelledby="rungs"><div><h2 id="rungs">Six things live out there</h2><p class="lead">On a long list of answers, no more than twelve are worth a Squatch. The game keeps count of what you have spotted.</p><div id="beasts"></div></div><div class="slot"></div></section>
+<section class="stop" id="patches" aria-labelledby="size"><div><h2 id="size"></h2><p class="lead">Pick one and go again as often as you like. A question you have seen waits until the rest have had a turn.</p><div id="fields"></div></div><div class="slot"></div></section>
+<section class="stop" id="tomorrow" aria-labelledby="number"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="show" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing. Guesses the game turns down are saved for up to three months, without your name, so the good ones can be added. Your browser gets one cookie, which remembers how your Daily went.</p></div><div class="slot"></div></section>
+</div>
+<div id="sky" aria-hidden="true"><canvas id="dots"></canvas></div>
+<script src="questions.js"></script>
+<script src="dots.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
