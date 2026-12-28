@@ -3963,6 +3963,19 @@ const QUESTIONS = [
   { id: 'fd-chelseacity', cat: 'football', img: 'football', q: 'Name something you associate with Chelsea or Manchester City', note: 'Blue either way', pack: 'gx13', easy: true, loose: true },
   { id: 'cu-samurai', cat: 'history', img: 'dagger', q: 'Name something you associate with samurai, ninjas or old warriors', note: 'Swords out', pack: 'gx13', easy: true, loose: true },
   { id: 'cu-sims', cat: 'general', img: 'crown', q: 'Name something you do in The Sims, Minecraft or another life or building game', note: 'No rules', pack: 'gx13', easy: true, loose: true },
+  { id: 'do-rain', cat: 'general', img: 'glass', q: 'Name something people do when it rains', note: 'No rules', pack: 'gx14', easy: true, loose: true },
+  { id: 'do-firstjob', cat: 'general', img: 'clock', q: 'Name something people do on their first day at a new job', note: 'No rules', pack: 'gx14', easy: true, loose: true },
+  { id: 'do-ill', cat: 'general', img: 'medal', q: 'Name something people do when they are ill', note: 'No rules', pack: 'gx14', easy: true, loose: true },
+  { id: 'ge-safari', cat: 'geography', img: 'leopard', q: 'Name something you see or do on a safari', note: 'Animals, clothes, sights, things you do', pack: 'gx14', easy: true, loose: true },
+  { id: 'ge-cruise', cat: 'geography', img: 'ship', q: 'Name something you see or do on a cruise', note: 'Things on the ship, things you do, places it stops', pack: 'gx14', easy: true, loose: true },
+  { id: 'do-santa', cat: 'culture', img: 'gift', q: 'Name something you associate with Santa Claus', note: 'Clothes, animals, places, habits', pack: 'gx14', easy: true, loose: true },
+  { id: 'fd-change', cat: 'football', img: 'football', q: 'Name a reason a footballer changes clubs', note: 'Money, coaches, dreams, problems', pack: 'gx14', easy: true, loose: true },
+  { id: 'ob-fold', cat: 'general', img: 'letters', q: 'Name something you can fold or roll up', note: 'Paper, fabric, food, furniture', pack: 'gx14', easy: true, loose: true },
+  { id: 'do-heat', cat: 'general', img: 'glass', q: 'Name something people do when it is very hot', note: 'No rules', pack: 'gx14', easy: true, loose: true },
+  { id: 'bd-coachcant', cat: 'basketball', img: 'whistle', q: 'Name something fans say or shout about a bad basketball coach', note: 'Complaints, chants, advice', pack: 'gx14', easy: true, loose: true },
+  { id: 'hi-frenchrev', cat: 'history', img: 'crown', q: 'Name something you associate with old France, its kings, queens or its Revolution', note: 'People, places, objects, events', pack: 'gx14', easy: true, loose: true },
+  { id: 'mu-conductor', cat: 'music', img: 'scroll', q: 'Name something you see or hear at a classical concert, opera or ballet', note: 'Instruments, people, clothes, sounds', pack: 'gx14', easy: true, loose: true },
+  { id: 'do-nosleep', cat: 'general', img: 'moon', q: 'Name something people do when they cannot sleep', note: 'No rules', pack: 'gx14', easy: true, loose: true },
 ];
 
 // Biar nama negara lain ga dianggap typo

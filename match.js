@@ -23,7 +23,9 @@ const Match = (() => {
     const root = word.replace(/ies$|ied$/, 'y').replace(/(?:ing|ed|es|s)$/, '');
     return root.length < 3 ? word : root.replace(/([bdgklmnprt])\1$/, '$1').replace(/e$/, '');
   }
-  const coreOf = text => wordsOf(text).filter(word => !FILLER.has(word)).map(stem);
+  // introduce myself sama aja kayak introduce themselves
+  const REFLEXIVE = /^(?:my|your|her|him|them|our|one)sel(?:f|ves)$/;
+  const coreOf = text => wordsOf(text).filter(word => !FILLER.has(word)).map(word => REFLEXIVE.test(word) ? 'self' : stem(word));
   // Kata yang cuma nggambarin, jadi "cute dog" tetep dog
   const DESCRIBING = new Set('big small little tiny huge old new good nice great cute pretty beautiful favourite favorite own other more many cheap expensive real buy bring see show serve play number wear name'.split(' ').map(stem));
   const lastOf = words => words[words.length - 1];
