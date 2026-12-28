@@ -1,10 +1,10 @@
 // Ledekan buat jawaban yang bener. Yang populer udah disiapin di roasts.json, sisanya ditulis AI saat itu juga
 import { readFileSync } from 'node:fs';
-import { FAST_MODEL, listen } from './_ai.mjs';
+import { DEEPSEEK, FAST_MODEL, listen } from './_ai.mjs';
 import { today } from './_shared.mjs';
 
 const bank = JSON.parse(readFileSync(new URL('../roasts.json', import.meta.url), 'utf8'));
-const PATIENCE_MS = 5000, LONGEST = 140;
+const PATIENCE_MS = 4000, LONGEST = 140;
 // Biar kunci AI-nya ga abis dipake ngeledek doang
 const PER_DAY = 3000;
 const SAID = { 10: 'very often', 20: 'often', 40: 'sometimes', 60: 'rarely', 80: 'almost never', 100: 'almost never' };
@@ -35,8 +35,13 @@ export async function roastFor(q, { name, price }) {
   if (ready) return ready;
   if (written.day !== today()) written = { day: today(), count: 0 };
   if (!process.env.ROUTSTER_KEY || ++written.count > PER_DAY) return null;
+  const ask = `${RULES}\n${JSON.stringify({ question: q.q, answer: name, said: SAID[price] })}`;
+  return write(FAST_MODEL, ask).catch(() => write(DEEPSEEK, ask));
+}
+
+async function write(ai, ask) {
   let line = '';
-  for await (line of listen(FAST_MODEL, `${RULES}\n${JSON.stringify({ question: q.q, answer: name, said: SAID[price] })}`, PATIENCE_MS, { temperature: 1, max_tokens: 60 }));
+  for await (line of listen(ai, ask, PATIENCE_MS, { temperature: 1, max_tokens: 60 }));
   return tidy(line);
 }
 
