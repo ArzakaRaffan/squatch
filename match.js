@@ -192,11 +192,14 @@ const Match = (() => {
 
     const typed = wordsOf(text);
     // Tiap kata harus mirip, biar Klepon cake ga jadi Lemon cake dan pemberontakan PKI ga jadi pemberontakan Taiping
-    const everyWord = s => {
+    const everyWord = (s, tier) => {
       if (!s.text) return s.key.length >= key.length - 2;
       const near = (word, other) => {
         // Orang jarang typo di huruf depan, jadi kalo itu juga beda ngitungnya dari kata yang lebih pendek
-        const allowed = q.last ? Math.ceil(word.length / 2) : Math.max(1, Math.floor((word[0] === other[0] ? word.length : Math.min(word.length, other.length)) / 3));
+        const isSameStart = word[0] === other[0], length = isSameStart ? word.length : Math.min(word.length, other.length);
+        // Billy Eilish pasti maksudnya Billie Eilish, tapi Steve Parrot bukan Steve Barron yang jarang dikenal
+        const share = !q.last ? 3 : isSameStart && tier < 2 ? 2 : 4;
+        const allowed = Math.max(1, Math.floor(length / share));
         // Beda panjangnya aja udah kelewat, jadi ga usah dihitung
         return (allowed > 4 || Math.abs(word.length - other.length) <= allowed) && editDistance(word, other, 4) <= allowed;
       };
@@ -211,7 +214,7 @@ const Match = (() => {
       const typo = pick(q.answers.map(answer => best(answer, s => {
         if (s.key.length < 4 || Math.abs(s.key.length - key.length) > allowed || s.key.replace(/\D/g, '') !== digits) return -9;
         const gap = editDistance(key, s.key, allowed);
-        return gap <= allowed && gap / s.key.length <= 0.26 && (gap < 2 || everyWord(s)) ? -gap : -9;
+        return gap <= allowed && gap / s.key.length <= 0.26 && (gap < 2 || everyWord(s, answer.tier)) ? -gap : -9;
       })), -3, 1);
       // Kata pendek yang cuma mirip nama belakang harus orang yang emang dikenal, biar kili ga jadi Aleksis Kivi
       if (typo && (key.length >= 6 || typo.tier < 2 || typo === 'unclear' || typo.spellings.some(s => s.text && editDistance(key, s.key) <= allowed))) return typo;
@@ -245,8 +248,8 @@ const Match = (() => {
 
     if (key.length < 6 || elsewhere) return null;
     const vector = trigrams(key), most = Math.max(...vector.values());
-    const alike = s => canReach(vector, most, s.key, 0.66) && s.key.replace(/\D/g, '') === digits && everyWord(s);
-    return pick(q.answers.map(answer => best(answer, s => alike(s) ? cosine(vector, trigrams(s.key)) : 0)), 0.66, 0.08);
+    const alike = (s, tier) => canReach(vector, most, s.key, 0.66) && s.key.replace(/\D/g, '') === digits && everyWord(s, tier);
+    return pick(q.answers.map(answer => best(answer, s => alike(s, answer.tier) ? cosine(vector, trigrams(s.key)) : 0)), 0.66, 0.08);
   }
 
   function find(q, text) {
