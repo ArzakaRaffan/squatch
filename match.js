@@ -200,6 +200,8 @@ const Match = (() => {
     // Nama orang ga ikut, soalnya Micheal juga nama beneran
     const isSpelled = !q.last && typed.every(word => dictionary.has(word));
     const roots = typed.map(stem).join(' '), isSameRoot = s => s.words.map(stem).join(' ') === roots;
+    // Columbia sama hungry juga kata beneran, tapi kalo cuma selisih satu huruf dari jawaban populer ya pasti maksudnya itu
+    const isSlip = (s, tier) => tier < 2 && key.length >= 6 && key[0] === s.key[0] && editDistance(key, s.key, 1) < 2;
     // Tiap kata harus mirip, biar Klepon cake ga jadi Lemon cake dan pemberontakan PKI ga jadi pemberontakan Taiping
     const everyWord = (s, tier) => {
       // Poin gede jangan dari tebak-tebakan, biar kirigami ga jadi Kiribati terus dapet 100
@@ -223,7 +225,7 @@ const Match = (() => {
     if (key.length >= 4 && !elsewhere && !VAGUE.has(key)) {
       const allowed = key.length < 6 ? 1 : key.length < 10 ? 2 : 3;
       const typo = pick(q.answers.map(answer => best(answer, s => {
-        if (isSpelled && !isSameRoot(s)) return -9;
+        if (isSpelled && !isSameRoot(s) && !isSlip(s, answer.tier)) return -9;
         if (s.key.length < 4 || Math.abs(s.key.length - key.length) > allowed || s.key.replace(/\D/g, '') !== digits) return -9;
         const gap = editDistance(key, s.key, allowed);
         return gap <= allowed && gap / s.key.length <= 0.29 && (gap < 2 || everyWord(s, answer.tier)) ? -gap : -9;
