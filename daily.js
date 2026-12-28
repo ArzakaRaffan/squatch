@@ -1,13 +1,13 @@
 // Satu baris satu hari, mulai 23 Desember 2026. Baris yang udah lewat jangan diubah, kalo kurang tambah di bawah.
 const DAILY = [
-  ['d-emoji', 'd-gift', 'd-meme', 'p-before-ball', 'd-nineties', 'gs-m', 'm-swift'],
+  ['d-emoji', 'd-gift', 'd-meme', 'p-before-ball', 'd-nineties', 'gs-m', 'ms-taylor-swift'],
   ['any-singer', 'p-after-ice', 'n-xfilm', 'd-oldtech', 'e-xmas', 'd-weather', 'd-pet'],
   ['n-xsong', 'e-chocolate', 'd-transport', 'd-toy', 'd-marvel', 's-happy', 'd-king'],
   ['gw-airport', 'hw-painter', 'cl-r', 'o-wings', 'mw-song-love', 'wx-novowel', 'kt2-d'],
   ['k-cheese', 'cw-salad', 'wb-no', 'f-wchost', 'n-film', 'gc-australia', 'm-beatles'],
   ['n-leader', 'kn-steve', 'cf-china', 'wl-4-f', 'd-fridge', 'any-capital', 'ml-f'],
   ['gt-d', 'e-tool', 'wy-1-c', 'kf-l', 'h-peace', 'e-fairytale', 'mn-p'],
-  ['p-after-hot', 'gk-l', 'kg-m', 'o-ball', 'm-queen', 'o-card', 'c-bread'],
+  ['p-after-hot', 'gk-l', 'kg-m', 'o-ball', 'ms-queen', 'o-card', 'c-bread'],
   ['cg-t', 'ka-jackie-chan', 'e-newyear', 'h-olympics', 'gx-long-4', 'wx-palindrome', 'n-hot'],
   ['kt2-b', 's-beautiful', 'e-invention', 'd-resolution', 'mi-a', 'n-winter', 'ge-e'],
   ['gc-china', 'd-slang', 'wr-station', 'e-ai', 'k-instruments', 'hw-ship', 'kg-p'],
