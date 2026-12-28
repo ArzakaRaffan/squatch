@@ -1,6 +1,6 @@
 // Nanya AI sambil streaming: tiap ada potongan baru, seluruh tulisan yang udah ada dikasih
 const AI_URL = 'https://routster.trackster.dev/v1/chat/completions';
-export const FAST_MODEL = { model: 'routster/gemini-3.1-flash-lite' };
+export const GEMINI = { model: 'routster/gemini-3.1-flash-lite' };
 // Kalo DeepSeek dibiarin mikir dulu, jatah tulisannya abis sebelum ngasih putusan
 export const DEEPSEEK = { model: 'routster/deepseek-v4.1-flash', reasoning_effort: 'none' };
 

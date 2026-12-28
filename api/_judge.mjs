@@ -12,8 +12,8 @@ const LIMITS = { all: 1000, each: 300 };
 // Tiga perusahaan beda, jadi jarang mati barengan. Yang nyampe duluan yang dipake.
 // Kalo satu langsung gagal, yang berikutnya ditanya saat itu juga. Luna teliti tapi butuh 3 sampe 5 detik, makanya paling belakang
 const JUDGES = [
-  { ai: { model: 'routster/gemini-flash-lite-latest' }, startsAt: 0 },
-  { ai: DEEPSEEK, startsAt: 700 },
+  { ai: DEEPSEEK, startsAt: 0 },
+  { ai: { model: 'routster/gemini-flash-lite-latest' }, startsAt: 1500 },
   { ai: { model: 'routster/gpt-5.6-luna' }, startsAt: 2500 },
 ];
 const AI_PATIENCE_MS = 6000;
@@ -33,7 +33,7 @@ said is how often ordinary people would give that idea as their answer: "often",
 roast teases the player about the guess, whether ok is true or false. ${VOICE}
 Reply with one JSON object only, in this order: {"kind":"open","from":"Italy","why":"Scooter brand, old ones often end up in garages","ok":true,"name":"Vespa","said":"rarely","roast":"Your garage has better taste than you do."}`;
 // Kalo aturannya diganti, putusan lama yang kesimpen dinilai ulang
-const EDITION = createHash('sha256').update(RULES + JUDGES[0].ai.model).digest('hex').slice(0, 8);
+const EDITION = createHash('sha256').update(RULES).digest('hex').slice(0, 8);
 // Beda sama ditolak: jawabannya belum sempet dinilai siapa-siapa
 const UNCHECKED = { unchecked: true };
 

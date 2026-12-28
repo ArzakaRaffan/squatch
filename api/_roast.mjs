@@ -1,6 +1,6 @@
 // Ledekan buat jawaban yang bener. Yang populer udah disiapin di roasts.json, sisanya ditulis AI saat itu juga
 import { readFileSync } from 'node:fs';
-import { DEEPSEEK, FAST_MODEL, listen } from './_ai.mjs';
+import { DEEPSEEK, GEMINI, listen } from './_ai.mjs';
 import { today } from './_shared.mjs';
 
 const bank = JSON.parse(readFileSync(new URL('../roasts.json', import.meta.url), 'utf8'));
@@ -36,7 +36,7 @@ export async function roastFor(q, { name, price }) {
   if (written.day !== today()) written = { day: today(), count: 0 };
   if (!process.env.ROUTSTER_KEY || ++written.count > PER_DAY) return null;
   const ask = `${RULES}\n${JSON.stringify({ question: q.q, answer: name, said: SAID[price] })}`;
-  return write(FAST_MODEL, ask).catch(() => write(DEEPSEEK, ask));
+  return write(DEEPSEEK, ask).catch(() => write(GEMINI, ask));
 }
 
 async function write(ai, ask) {
