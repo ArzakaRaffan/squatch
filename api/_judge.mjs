@@ -13,8 +13,8 @@ const LIMITS = { all: 1000, each: 300 };
 // Kalo satu langsung gagal, yang berikutnya ditanya saat itu juga. Luna teliti tapi butuh 3 sampe 5 detik, makanya paling belakang
 const JUDGES = [
   { ai: DEEPSEEK, startsAt: 0 },
-  { ai: { model: 'routster/gemini-flash-lite-latest' }, startsAt: 1500 },
-  { ai: { model: 'routster/gpt-5.6-luna' }, startsAt: 2500 },
+  { ai: { model: 'routster/gemini-flash-lite-latest' }, startsAt: 1200 },
+  { ai: { model: 'routster/gpt-5.6-luna' }, startsAt: 3000 },
 ];
 const AI_PATIENCE_MS = 6000;
 // Poinnya mentok di 80, soalnya 100 cuma buat jawaban langka yang udah ada di daftar
@@ -82,9 +82,8 @@ function askAi(q, typed) {
       }, failed => {
         console.warn('AI judge', failed.message);
         running--;
-        if (running) return;
         if (waiting.length) askNext();
-        else done(null);
+        else if (!running) done(null);
       });
     };
     JUDGES.forEach(judge => timers.push(setTimeout(() => { if (waiting[0] === judge) askNext(); }, judge.startsAt)));
