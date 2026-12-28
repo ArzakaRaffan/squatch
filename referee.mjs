@@ -34,7 +34,7 @@ export function makeReferee({ QUESTIONS, COUNTRY_NAMES, DAILY, Match, readPack }
     const answer = Match.find(q, typed);
     if (!answer && !Match.fits(q, typed)) return { hint: q.end ? `It has to end with ${q.end.toUpperCase()}.` : `The ${q.last ? 'first or last name' : 'answer'} has to start with ${q.start.toUpperCase()}.` };
     if (!answer && q.cat === 'words') return { hint: `"${typed}" does not count here. Check the rule and the spelling.`, missed: true };
-    if (!answer) return { hint: `Nothing out there called "${typed}". Look again.`, missed: true };
+    if (!answer) return { hint: `"${typed}" does not count here. Look again.`, missed: true };
     if (answer === 'unclear' && q.pair) return { hint: `"${typed}" is only half of it. Name both.` };
     if (answer === 'unclear') return { hint: `"${typed}" could be more than one. Be more specific.` };
     return { answer };
