@@ -3976,6 +3976,18 @@ const QUESTIONS = [
   { id: 'hi-frenchrev', cat: 'history', img: 'crown', q: 'Name something you associate with old France, its kings, queens or its Revolution', note: 'People, places, objects, events', pack: 'gx14', easy: true, loose: true },
   { id: 'mu-conductor', cat: 'music', img: 'scroll', q: 'Name something you see or hear at a classical concert, opera or ballet', note: 'Instruments, people, clothes, sounds', pack: 'gx14', easy: true, loose: true },
   { id: 'do-nosleep', cat: 'general', img: 'moon', q: 'Name something people do when they cannot sleep', note: 'No rules', pack: 'gx14', easy: true, loose: true },
+  { id: 'ob-microwave', cat: 'general', img: 'clock', q: 'Name something people put in a microwave or an oven', note: 'Food or things', pack: 'gx15', easy: true, loose: true },
+  { id: 'do-neverboss', cat: 'general', img: 'letters', q: 'Name something you should never say to your boss', note: 'Funny or serious', pack: 'gx15', easy: true, loose: true },
+  { id: 'do-snow', cat: 'general', img: 'trees', q: 'Name something people do when it snows', note: 'No rules', pack: 'gx15', easy: true, loose: true },
+  { id: 'do-babydoes', cat: 'general', img: 'asia', q: 'Name something a baby does', note: 'No rules', pack: 'gx15', easy: true, loose: true },
+  { id: 'ob-ticket', cat: 'general', img: 'letters', q: 'Name something you need a ticket, card or licence for', note: 'No rules', pack: 'gx15', easy: true, loose: true },
+  { id: 'ob-pull', cat: 'general', img: 'press', q: 'Name something you push, pull or press', note: 'No rules', pack: 'gx15', easy: true, loose: true },
+  { id: 'do-famous', cat: 'general', img: 'medal', q: 'Name something famous people have or do that ordinary people do not', note: 'No rules', pack: 'gx15', easy: true, loose: true },
+  { id: 'fd-matchday', cat: 'football', img: 'football', q: 'Name something you see outside a football stadium on match day', note: 'People, things, vehicles', pack: 'gx15', easy: true, loose: true },
+  { id: 'hi-kingday', cat: 'history', img: 'crown', q: 'Name something a king or queen did or had long ago', note: 'Jobs, luxuries, habits', pack: 'gx15', easy: true, loose: true },
+  { id: 'mu-singabout', cat: 'music', img: 'mic', q: 'Name something people sing about', note: 'Feelings, people, things, places', pack: 'gx15', easy: true, loose: true },
+  { id: 'ge-roadwindow', cat: 'geography', img: 'car', q: 'Name something you see from the window of a car, bus or train', note: 'Outside', pack: 'gx15', easy: true, loose: true },
+  { id: 'cu-romfilm', cat: 'culture', img: 'flower', q: 'Name something that always happens in a romantic film', note: 'Scenes, objects, people', pack: 'gx15', easy: true, loose: true },
 ];
 
 // Biar nama negara lain ga dianggap typo

@@ -127,6 +127,7 @@ const Match = (() => {
     q.keys = new Map();
     q.names = [];
     q.firsts = new Map();
+    q.asked = new Set(coreOf(q.q));
     const lastWords = new Map(), asked = wordsOf(q.q);
     let place = 0;
     q.a.split('|').forEach((group, tier) => {
@@ -271,7 +272,11 @@ const Match = (() => {
     return pick(q.answers.map(answer => best(answer, s => alike(s, answer.tier) ? cosine(vector, trigrams(s.key)) : 0)), 0.66, 0.08);
   }
 
+  // Ngetik ulang kata dari soalnya, kayak time capsule di soal time capsule, cuma sah kalo emang ada persis di daftar
+  const isEcho = (q, text) => q.cat !== 'words' && !q.keys.has(keyFor(q, text)) && coreOf(text).every(word => q.asked.has(word));
+
   function find(q, text) {
+    if (isEcho(q, text)) return null;
     const answer = findClose(q, text);
     // Gelar di depan nama boleh ikut diketik, kayak jendral Sudirman. Soal huruf engga, soalnya gelarnya bisa ikut kehitung
     if (!answer && q.last && !q.start && TITLE.test(text) && !/\s[ivx]+\s*$/i.test(text)) return findClose(q, text.replace(TITLE, ''));
