@@ -15,6 +15,7 @@ const Match = (() => {
   // Tingkat 4 ke atas, yaitu jawaban 80 dan 100 poin
   const PRICEY_TIER = 4, PRICEY_GAP = 0.24;
   const TITLE = /^\s*(?:general|jenderal|jendral|king|queen|prince|princess|pangeran|raja|ratu|sultan|emperor|empress|president|presiden|sir|lady|lord|saint|dr|mr|mrs|bung|pak|bapak|ibu|coach|prophet|pope|raden|kapten|captain)\.?\s+(?=\S)/i;
+  const ARTICLE = /^\s*(?:an?|some)\s+(?=\S{3})/i;
   const SHORT_MOUNT = /^\s*mt\.?\s+(?=\S)/i;
   const CLUB = /^\s*(?:fc|afc|sc|cf)\s+(?=\S)|(?<=\S)\s+(?:fc|afc|sc|cf)\s*$/i;
   let known = new Set(), dictionary = new Set();
@@ -181,7 +182,8 @@ const Match = (() => {
   // Soal huruf: moose jangan sampe dikoreksi jadi goose. Kalo nama belakang yang dihitung, kata mana aja boleh cocok.
   function fits(q, text) {
     if (q.end) return squash(text).endsWith(q.end);
-    if (!q.start) return true;
+    // judul kayak A Star Is Born sah di huruf A walau kata sandangnya dibuang
+    if (!q.start || (q.title && /^\s*an? /i.test(text))) return true;
     return q.last ? wordsOf(text).some(word => word[0] === q.start) : squash(text).startsWith(q.start);
   }
 
@@ -282,6 +284,8 @@ const Match = (() => {
     const answer = findClose(q, text);
     // Gelar di depan nama boleh ikut diketik, kayak jendral Sudirman. Soal huruf engga, soalnya gelarnya bisa ikut kehitung
     if (!answer && q.last && !q.start && TITLE.test(text) && !/\s[ivx]+\s*$/i.test(text)) return findClose(q, text.replace(TITLE, ''));
+    // a dog sama aja kayak dog
+    if (!answer && !q.loose && ARTICLE.test(text)) return findClose(q, text.replace(ARTICLE, ''));
     if (!answer && SHORT_MOUNT.test(text)) return findClose(q, text.replace(SHORT_MOUNT, 'mount '));
     // FC di depan atau belakang nama klub sering ikut diketik
     if (!answer && q.cat === 'football' && !q.start && CLUB.test(text)) return findClose(q, text.replace(CLUB, ''));
