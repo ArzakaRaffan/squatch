@@ -95,7 +95,7 @@ const DAILY = [
   ['wr-ball', 'fd-messy', 'gx-english', 'fx-cross', 'th-disease', 'fe-cry', 'hi-castlejob'],
   ['th-tradclothes', 'kf-f', 'bx-jump', 'gx-island', 'bd-leagues', 'wr-tree', 'fx-win'],
   ['kf-g', 'd-buttons', 'hi-quote', 'pl-far', 'an-m', 'wc-owl', 'fd-stadiumsound'],
-  ['bx-high', 'th-instrumentfest', 'wr-face', 'bd-hair', 'pl-desertthing', 'kn-tom', 'kr-tvseries'],
+  ['bx-high', 'th-instrumentfest', 'wr-face', 'bd-hair', 'ge-usa', 'kn-tom', 'kr-tvseries'],
   ['kw-film-love', 'pl-onmap', 'kt2-t', 'hi-oldclass', 'fd-afterfootball', 'th-famousanimal', 'wr-house'],
   ['gw-island', 'bd-kobe', 'do-bye', 'wc-eye', 'kn-paul', 'bx-basket', 'kp-n'],
   ['kn-michael', 'fx-save', 'gt-y', 'an-p', 'hi-feast', 'fd-rename', 'p-after-goal'],

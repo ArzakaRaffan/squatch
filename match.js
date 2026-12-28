@@ -15,6 +15,8 @@ const Match = (() => {
   // Tingkat 4 ke atas, yaitu jawaban 80 dan 100 poin
   const PRICEY_TIER = 4, PRICEY_GAP = 0.24;
   const TITLE = /^\s*(?:general|jenderal|jendral|king|queen|prince|princess|pangeran|raja|ratu|sultan|emperor|empress|president|presiden|sir|lady|lord|saint|dr|mr|mrs|bung|pak|bapak|ibu|coach|prophet|pope|raden|kapten|captain)\.?\s+(?=\S)/i;
+  const SHORT_MOUNT = /^\s*mt\.?\s+(?=\S)/i;
+  const CLUB = /^\s*(?:fc|afc|sc|cf)\s+(?=\S)|(?<=\S)\s+(?:fc|afc|sc|cf)\s*$/i;
   let known = new Set(), dictionary = new Set();
 
   // cries, crying, cried jadi satu bentuk
@@ -280,6 +282,9 @@ const Match = (() => {
     const answer = findClose(q, text);
     // Gelar di depan nama boleh ikut diketik, kayak jendral Sudirman. Soal huruf engga, soalnya gelarnya bisa ikut kehitung
     if (!answer && q.last && !q.start && TITLE.test(text) && !/\s[ivx]+\s*$/i.test(text)) return findClose(q, text.replace(TITLE, ''));
+    if (!answer && SHORT_MOUNT.test(text)) return findClose(q, text.replace(SHORT_MOUNT, 'mount '));
+    // FC di depan atau belakang nama klub sering ikut diketik
+    if (!answer && q.cat === 'football' && !q.start && CLUB.test(text)) return findClose(q, text.replace(CLUB, ''));
     return q.loose && (!answer || answer === 'unclear') ? findLoose(q, text) ?? answer : answer;
   }
 
