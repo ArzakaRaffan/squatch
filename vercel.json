@@ -1,7 +1,7 @@
 {
   "outputDirectory": "public",
   "functions": {
-    "api/*.mjs": { "includeFiles": "{questions.js,daily.js,match.js,packs/**}", "maxDuration": 15 }
+    "api/*.mjs": { "includeFiles": "{questions.js,daily.js,match.js,roasts.json,packs/**}", "maxDuration": 15 }
   },
   "headers": [
     {

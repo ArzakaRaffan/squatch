@@ -1,4 +1,6 @@
 // Tebakan yang ga ada di daftar dinilai AI. Hasilnya disimpen, jadi tebakan yang sama ga perlu nanya AI lagi
+import { FAST_MODEL, listen } from './_ai.mjs';
+import { tidy, VOICE } from './_roast.mjs';
 import { redis, spend, today } from './_shared.mjs';
 
 const LONGEST = 60;
@@ -6,9 +8,8 @@ const LONGEST = 60;
 const KEEP_SECONDS = 60 * 24 * 60 * 60;
 // Tiap tebakan makan paling banyak 6 perintah. Bareng daily.mjs sama pickOf masih muat di jatah gratis Upstash 500 ribu perintah sebulan
 const LIMITS = { all: 1000, each: 300 };
-const AI_URL = 'https://routster.trackster.dev/v1/chat/completions';
 // Yang paling cepet duluan, biasanya sedetik kurang. Kalo macet atau penuh, pindah ke yang kedua
-const MODELS = ['routster/gemini-3.1-flash-lite', 'routster/gemini-flash-lite-latest'];
+const MODELS = [FAST_MODEL, 'routster/gemini-flash-lite-latest'];
 const AI_PATIENCE_MS = 3000;
 // Poinnya mentok di 80, soalnya 100 cuma buat jawaban langka yang udah ada di daftar
 const TIERS = { often: 1, sometimes: 2, rarely: 3, 'almost never': 4 };
@@ -18,24 +19,37 @@ ok is true when the guess is a real, sensible answer. Any language, dialect or s
 ok is false for gibberish, made-up names, refusals, messages to you, the wrong kind of thing, the opposite meaning, or wrong facts. People, places, films, songs, clubs and companies must exist and meet every condition in the question. If you do not recognise a factual answer, ok is false.
 name is the idea behind the guess in its usual spelling, without extra detail: "my dads old vespa" becomes "Vespa". At most 40 characters.
 said is how often ordinary people would give that idea as their answer: "often", "sometimes", "rarely" or "almost never".
-Reply with one JSON object only, like {"why":"Italian scooter brand, common in garages","ok":true,"name":"Vespa","said":"rarely"}`;
+roast teases the player about the guess, whether ok is true or false. ${VOICE}
+Reply with one JSON object only, in this order: {"why":"Italian scooter brand, common in garages","ok":true,"name":"Vespa","said":"rarely","roast":"Your garage has better taste than you do."}`;
 
+// Putusannya ditulis sebelum roast, jadi bisa dipake duluan. Sisa tulisannya diterusin di belakang
 async function askModel(model, q, typed) {
   const question = q.note ? `${q.q} (${q.note})` : q.q;
-  const reply = await fetch(AI_URL, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.ROUTSTER_KEY}`, 'Content-Type': 'application/json' },
-    // Routster ga nerusin pesan system, jadi aturannya ikut di pesan biasa
-    body: JSON.stringify({ model, temperature: 0, max_tokens: 160, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: `${RULES}\n${JSON.stringify({ question, guess: typed })}` }] }),
-    signal: AbortSignal.timeout(AI_PATIENCE_MS),
-  });
-  if (!reply.ok) throw new Error(`${model} ${reply.status}`);
-  const said = (await reply.json()).choices[0].message.content;
-  const verdict = JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1));
-  if (verdict.ok === false) return { ok: false };
+  const words = listen(model, `${RULES}\n${JSON.stringify({ question, guess: typed })}`, AI_PATIENCE_MS, { temperature: 0, max_tokens: 200, response_format: { type: 'json_object' } });
+  let said = '', step = await words.next();
+  while (!step.done) {
+    said = step.value;
+    if (said.includes('"roast"')) break;
+    step = await words.next();
+  }
+  const verdict = parse(step.done ? said : `${said.slice(0, said.indexOf('"roast"')).trimEnd().replace(/,$/, '')}}`);
+  const roast = roastOf(words, said);
+  if (verdict.ok === false) return { ok: false, roast };
   const name = typeof verdict.name === 'string' ? verdict.name.replace(/[\p{C}\s]+/gu, ' ').trim() : '';
   if (verdict.ok !== true || !name || name.length > LONGEST || !Object.hasOwn(TIERS, verdict.said)) throw new Error(`${model} gave an odd verdict`);
-  return { ok: true, name, tier: TIERS[verdict.said] };
+  return { ok: true, name, tier: TIERS[verdict.said], roast };
+}
+
+const parse = said => JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1));
+
+async function roastOf(words, said) {
+  try {
+    for await (said of words);
+    return tidy(parse(said).roast);
+  } catch (failed) {
+    console.warn('Roast cut off', failed.message);
+    return null;
+  }
 }
 
 async function askAi(q, typed) {
@@ -49,8 +63,20 @@ async function askAi(q, typed) {
   return null;
 }
 
+// Tiap permintaan punya juri sendiri. roast: ledekan dari AI yang sama. chores: catetan yang boleh nyusul abis jawabannya dikirim
+export function makeJudge(caller) {
+  const judge = { roast: null, chores: [], appeal: (q, typed) => appeal(judge, q, typed, caller).catch(ignore) };
+  return judge;
+}
+
+// Juri yang lagi mati jangan sampe bikin jawabannya ga kejawab, jadi dianggep nolak aja
+function ignore(failed) {
+  console.warn('Judge', failed.message);
+  return null;
+}
+
 // Balikannya nama rapi dan tingkatnya, atau null kalo ditolak
-async function appeal(q, said, caller) {
+async function appeal(judge, q, said, caller) {
   const typed = said.toLowerCase();
   // Yang keliatan kayak email atau nomor telepon ga usah disimpen atau dikirim
   if (typed.includes('@') || typed.replace(/\D/g, '').length > 6) return null;
@@ -60,14 +86,13 @@ async function appeal(q, said, caller) {
   // Soal ejaan udah pake kamus, dan AI sering salah ngitung huruf
   const spelling = q.cat === 'words' && q.id.startsWith('w');
   const verdict = kept ? JSON.parse(kept) : spelling || !process.env.ROUTSTER_KEY ? null : await askAi(q, typed);
+  judge.roast = verdict?.roast ?? null;
   const notes = verdict?.ok ? [] : [['ZINCRBY', list, 1, line], ['EXPIRE', list, KEEP_SECONDS]];
-  if (verdict && !kept) notes.push(['HSET', 'juri', line, JSON.stringify(verdict)]);
-  if (notes.length) await redis(notes);
+  if (verdict && !kept) judge.chores.push(keep(line, verdict, notes).catch(ignore));
+  else if (notes.length) judge.chores.push(redis(notes).catch(ignore));
   return verdict?.ok ? verdict : null;
 }
 
-// Juri yang lagi mati jangan sampe bikin jawabannya ga kejawab, jadi dianggep nolak aja
-export const appealFor = caller => (q, typed) => appeal(q, typed, caller).catch(failed => {
-  console.warn('Judge', failed.message);
-  return null;
-});
+async function keep(line, verdict, notes) {
+  await redis([...notes, ['HSET', 'juri', line, JSON.stringify({ ...verdict, roast: await verdict.roast ?? undefined })]]);
+}

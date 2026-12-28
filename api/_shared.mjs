@@ -87,3 +87,19 @@ export function pickOf(id, sale) {
   if (!sale?.price || id === TASTER || ++picked.count > PICKS_PER_DAY) return [];
   return [['HINCRBY', `dipilih:${id}`, sale.name, 1]];
 }
+
+// Putusannya dikirim begitu ada, ledekannya nyusul di sambungan yang sama. Jadi dua-duanya jalan barengan dan ga saling nunggu
+export function reply(verdict, roast, chores) {
+  const letters = new TextEncoder();
+  const body = new ReadableStream({
+    async start(out) {
+      const send = line => out.enqueue(letters.encode(`${JSON.stringify(line)}\n`));
+      send(verdict);
+      const line = await roast;
+      if (line) send({ roast: line });
+      await Promise.all(chores);
+      out.close();
+    },
+  });
+  return new Response(body, { headers: { 'Content-Type': 'application/x-ndjson' } });
+}

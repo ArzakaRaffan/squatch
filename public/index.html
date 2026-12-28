@@ -35,7 +35,7 @@
 <p id="loading" class="busy" role="status" hidden></p>
 <section id="play" hidden><div id="time" aria-hidden="true"><div id="clock"><i></i></div><span id="seconds"></span></div><h2 id="question" aria-level="1"></h2><p id="note"></p>
 <form id="bid"><input id="guess" aria-label="Your answer" aria-describedby="question note" placeholder="Your answer" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
-<p id="hint" role="status"></p><p id="warn" class="heard" role="status"></p><button type="button" id="skip">Skip this one</button></section>
+<p id="hint" role="status"></p><p id="warn" class="heard" role="status"></p><button type="button" id="skip">Skip this one</button><p id="burn" class="burn" role="status"></p></section>
 <section id="result" hidden><div aria-live="polite"><h2 id="answer" aria-level="1"></h2><p id="fixed"></p><p class="show" id="beast"></p><p class="show" id="price"></p><p id="quip"></p></div><button id="next">Next question</button></section>
 <section id="end" hidden><h2 id="total" tabindex="-1" aria-level="1"></h2><p id="best"></p><div class="row"><button id="again">Play again</button><button id="change" class="plain">Change category</button></div><p id="copied" role="status"></p><ol id="catalogue"></ol></section></div>
 <ol id="ladder" aria-label="Creatures, from common to rare"></ol>
@@ -48,7 +48,7 @@
 <div id="verdict" role="status"></div></div><div class="slot"></div></section>
 <section class="stop" id="guide" aria-labelledby="rungs"><div><h2 id="rungs">Six things live out there</h2><p class="lead">On a long list of answers, no more than twelve are worth a Squatch. The game keeps count of what you have spotted.</p><div id="beasts"></div></div><div class="slot"></div></section>
 <section class="stop" id="patches" aria-labelledby="size"><div><h2 id="size"></h2><p class="lead">Pick one and go again as often as you like. A question you have seen waits until the rest have had a turn.</p><div id="fields"></div></div><div class="slot"></div></section>
-<section class="stop" id="tomorrow" aria-labelledby="number"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="show" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing. Guesses the game turns down are saved for up to three months, without your name, so the good ones can be added. Your browser gets one cookie, which remembers how your Daily went.</p></div><div class="slot"></div></section>
+<section class="stop" id="tomorrow" aria-labelledby="number"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="show" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing. Guesses the game turns down are saved for up to three months, without your name, so the good ones can be added. An AI judges the odd guesses and writes the roasts. Your browser gets one cookie, which remembers how your Daily went.</p></div><div class="slot"></div></section>
 </div>
 <div id="sky" aria-hidden="true"><canvas id="dots"></canvas></div>
 <script src="questions.js"></script>

@@ -103,7 +103,10 @@ input::placeholder{color:inherit;opacity:.7}
 #beast{font-size:clamp(46px,7vw,112px);line-height:1.02;margin:10px 0 16px}
 #beast,#verdict .show{animation:reveal .8s var(--glide) backwards}
 #price{font-size:clamp(28px,3.2vw,44px);line-height:1.2}
-#quip{font-size:20px;margin-top:6px}
+#quip{min-height:2.7em;margin-top:10px;font-size:clamp(22px,2.1vw,30px);line-height:1.35}
+.burn{max-width:24em;color:color-mix(in srgb,var(--late) 74%,var(--ink));font-weight:500;overflow-wrap:anywhere}
+#quip .burn{display:inline-block;animation:reveal .6s var(--glide) backwards}
+#burn{min-height:1.4em;font-size:20px}
 #next{margin-top:clamp(20px,4vh,38px)}
 
 #end{align-self:start}

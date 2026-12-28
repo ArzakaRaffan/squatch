@@ -1,8 +1,9 @@
 // Daily: soal, waktu, dan jawabannya dicatet per browser, jadi ngapus localStorage ga bikin bisa ngulang.
 // Browsernya dikenalin dari cookie yang ga bisa dibaca JavaScript
 import { randomUUID } from 'node:crypto';
-import { pickOf, readTyped, receive, redis, referee, spend } from './_shared.mjs';
-import { appealFor } from './_judge.mjs';
+import { pickOf, readTyped, receive, redis, referee, reply, spend } from './_shared.mjs';
+import { makeJudge } from './_judge.mjs';
+import { roastAfter } from './_roast.mjs';
 
 const { ROUNDS } = referee;
 // Satu hari Daily kebuka 50 jam kalo dihitung dari negara paling timur sampe paling barat
@@ -57,19 +58,23 @@ async function openRound(day, round, known, caller) {
 }
 
 async function guess(day, round, typed, last, player, caller) {
-  const id = referee.dailyIds(day)[round], settle = isLate => referee.settle(id, isLate ? '' : typed, last || isLate, appealFor(caller));
-  const spot = player && spotOf(day, player, round, 'jual');
-  const replies = player && await remember([['MGET', spot, spotOf(day, player, round, 'buka')]]);
+  const id = referee.dailyIds(day)[round], judge = makeJudge(caller), spot = player && spotOf(day, player, round, 'jual');
+  const answer = (verdict, sale) => reply(verdict, roastAfter(judge, referee.byId[id], sale), judge.chores);
+  // Ngecek catetan sama nilai jawabannya barengan, jadi ga nunggu dua kali
+  const [replies, inTime] = await Promise.all([
+    player && remember([['MGET', spot, spotOf(day, player, round, 'buka')]]),
+    referee.settle(id, typed, last, judge.appeal),
+  ]);
   const [sold, opened] = replies?.[0] ?? [];
   if (sold) return new Response(null, { status: 409 });
-  if (!opened) return Response.json(await settle(false));
-  const verdict = await settle(Date.now() - Number(opened) > LATE_MS);
-  if (!verdict.sale) return Response.json(verdict);
+  if (!opened) return answer(inTime, inTime.sale);
+  const verdict = Date.now() - Number(opened) > LATE_MS ? await referee.settle(id, '', true) : inTime;
+  if (!verdict.sale) return answer(verdict);
   const noted = await remember([keepFirst(spot, JSON.stringify(verdict.sale)), ...pickOf(id, verdict.sale)]);
   // Keduluan tab lain
   if (noted && noted[0] !== 'OK') return new Response(null, { status: 409 });
-  if (round === ROUNDS - 1) await extendStreak(day, player);
-  return Response.json(verdict);
+  if (round === ROUNDS - 1) judge.chores.push(extendStreak(day, player));
+  return answer(verdict, verdict.sale);
 }
 
 export async function POST(request) {

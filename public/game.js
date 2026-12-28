@@ -3,14 +3,14 @@ const TASTER = 'c-hotdrink';
 const DAY_MS = 86400000, FIRST_DAY = Date.UTC(2026, 11, 23);
 const PRICES = [10, 20, 40, 60, 80, 100];
 const BEASTS = [
-  { name: 'Pigeon', img: 'pigeon', quip: 'Everyone says that one.' },
-  { name: 'Fox', img: 'fox', quip: 'Seen a few of those by the bins.' },
-  { name: 'Owl', img: 'owl', quip: 'You stayed up late for that.' },
-  { name: 'Narwhal', img: 'narwhal', quip: 'Wait, those are real?' },
-  { name: 'Snow Leopard', img: 'leopard', quip: 'Most people never see one.' },
-  { name: 'Squatch', img: 'squatch', quip: 'Nobody will believe you.' },
+  { name: 'Pigeon', img: 'pigeon', quip: 'Everyone says that one.', roasts: ['Can you name anything else?', 'My grandma said that before you did.', 'You and eight billion others.', 'Did you even read the question twice?'] },
+  { name: 'Fox', img: 'fox', quip: 'Seen a few of those by the bins.', roasts: ['So close to having your own idea.', 'Second thing that came to mind, right?', 'Safe. Very safe. Seatbelt on the sofa safe.', 'You almost scared the pigeons there.'] },
+  { name: 'Owl', img: 'owl', quip: 'You stayed up late for that.', roasts: ['Not bad. Not something to tell your friends, but not bad.', 'You read one book and it shows.', 'Look who paid attention in class once.', 'Your quiz team would nod. Slowly.'] },
+  { name: 'Narwhal', img: 'narwhal', quip: 'Wait, those are real?', roasts: ['Who asked you to know that?', 'You must be great fun at parties.', 'That was sitting in your head the whole time?', 'Please go outside this weekend.'] },
+  { name: 'Snow Leopard', img: 'leopard', quip: 'Most people never see one.', roasts: ['Nice typing. Which tab was Google in?', 'You googled that. We can hear the keyboard.', 'Show me your search history right now.', 'Say thank you to Google for me.'] },
+  { name: 'Squatch', img: 'squatch', quip: 'Nobody will believe you.', roasts: ['Hands where I can see them. Close Google.', 'Nobody knows that. Google knows that.', 'So how is the Wikipedia page, good read?', 'Twenty-five seconds is plenty of time to google, I see.'] },
 ];
-const NOTHING = { name: 'Just trees', img: 'trees', quip: 'Something was in there, though.' };
+const NOTHING = { name: 'Just trees', img: 'trees', quip: 'Something was in there, though.', roasts: ['Twenty-five seconds and not one word.', 'Even pigeon was free, you know.', 'The trees had more to say than you.', 'Bold move, saying nothing at all.'] };
 // Tiap kategori punya kain gelap sama tinta foil yang serumpun
 const CATS = {
   all: { name: 'Everything', cloth: '#560f24', foil: '#ffc9b6', img: 'squatch' },
@@ -32,11 +32,24 @@ const ON_SITE = /(^|\.)(huntsquatch\.lol|vercel\.app)$/.test(location.hostname);
 const LOCAL = ON_SITE ? null : import('./local.js');
 const PATIENCE_MS = 12000;
 async function ask(route, asked) {
-  if (LOCAL) return (await LOCAL).answer(route, asked);
+  if (LOCAL) return { ...await (await LOCAL).answer(route, asked), roast: Promise.resolve(null) };
   const reply = await fetch(`/api/${route}`, { method: 'POST', body: JSON.stringify(asked), keepalive: true, signal: AbortSignal.timeout(PATIENCE_MS) });
   if (reply.status === 409) return { taken: true };
   if (!reply.ok) throw new Error(`${route} ${reply.status}`);
-  return reply.json();
+  // Baris pertama putusannya, langsung dipake. Ledekannya baris kedua, nyusul kalo udah jadi
+  const lines = linesOf(reply.body), verdict = JSON.parse((await lines.next()).value);
+  const roast = lines.next().then(({ value }) => value ? JSON.parse(value).roast : null).catch(() => null);
+  return { ...verdict, roast };
+}
+async function* linesOf(body) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  let waiting = '';
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    const lines = (waiting + part.value).split('\n');
+    waiting = lines.pop();
+    yield* lines;
+  }
+  if (waiting) yield waiting;
 }
 
 // Daily ganti tengah malem ikut jam pemain
@@ -325,6 +338,8 @@ function openRound() {
   $('note').textContent = q.note || '';
   $('guess').value = '';
   $('hint').textContent = '';
+  $('burn').textContent = '';
+  guesses++;
   Dots.show(q.img || CATS[q.cat].img);
   $('guess').focus({ preventScroll: true });
   // Servernya nyiapin jawaban soal ini dari sekarang, sekalian nyatet kapan soal Daily-nya dibuka
@@ -355,10 +370,13 @@ const askedNow = more => game.day ? ['daily', { day: game.day, round: game.sales
 const busyLine = text => { $('hint').innerHTML = `<span class="busy">${text}${BUSY_DOTS}</span>`; };
 
 // last: waktunya abis atau soalnya dilewatin, jadi hasilnya langsung final
+let guesses = 0;
 async function settle(typed, last = false) {
   const round = game, started = performance.now(), opener = askedNow(), guess = askedNow({ typed, last });
   checking = true;
+  guesses++;
   clearInterval(ticker);
+  $('burn').textContent = '';
   if (typed) busyLine('Checking');
   const slow = setTimeout(() => busyLine('Taking a closer look'), SLOW_MS);
   await painted();
@@ -376,12 +394,15 @@ async function settle(typed, last = false) {
   if (game !== round) return;
   checking = false;
   if (verdict.taken) return leaveTaken();
-  if (verdict.sale) return sell(verdict.sale);
+  if (verdict.sale) return sell(verdict.sale, verdict.roast);
   const back = Math.min(refund, performance.now() - started);
   refund -= back;
   deadline += back;
   ticker = setInterval(tick, 100);
   $('hint').textContent = verdict.hint;
+  // Ledekan buat tebakan yang ditolak. Kalo pemainnya udah nebak lagi, ga usah ditampilin
+  const turn = guesses;
+  verdict.roast?.then(line => { if (line && turn === guesses && game === round) $('burn').textContent = line; });
   $('guess').select();
   $('bid').classList.remove('shake');
   requestAnimationFrame(() => $('bid').classList.add('shake'));
@@ -393,7 +414,7 @@ async function leaveTaken() {
   goHome();
 }
 
-function sell(sale) {
+function sell(sale, roast) {
   if (sale.price) saved.spotted[PRICES.indexOf(sale.price)]++;
   game.sales.push({ id: game.ids[game.sales.length], ...sale });
   if (game.day) {
@@ -403,6 +424,17 @@ function sell(sale) {
   save();
   game.left = SECONDS;
   showResult();
+  tease(game.sales[game.sales.length - 1], roast);
+}
+
+// Ledekannya ditulis barengan sama penilaian. Kalo AI-nya kelamaan atau ga mau, pake yang udah disiapin
+const ROAST_MS = 2500;
+const orSpare = (roast, price) => Promise.race([roast, new Promise(done => setTimeout(done, ROAST_MS))]).then(line => line || shuffle([...beastOf(price).roasts])[0]);
+async function tease(sale, roast) {
+  $('quip').innerHTML = `<span class="busy">${BUSY_DOTS}</span>`;
+  sale.roast = await orSpare(roast, sale.price);
+  save();
+  if (game.screen === 'result' && game.sales[game.sales.length - 1] === sale) $('quip').innerHTML = `<span class="burn">${safe(sale.roast)}</span>`;
 }
 
 function countUp(price) {
@@ -425,7 +457,6 @@ function showResult() {
   $('answer').textContent = sale.said;
   $('fixed').textContent = [sale.said !== sale.name && !byId[sale.id].loose && `Also known as ${sale.name}.`, sale.price && plainText(sale.typed) !== plainText(sale.said) && `You typed "${sale.typed}".`].filter(Boolean).join(' ');
   $('beast').textContent = beast.name;
-  $('quip').textContent = beast.quip;
   $('next').textContent = game.sales.length === ROUNDS ? 'See the total' : 'Next question';
   countUp(sale.price);
   Dots.show(beast.img);
@@ -446,9 +477,9 @@ function finish() {
 }
 
 // Contoh jawabannya dipilihin wasit, baru dikirim abis soalnya kejawab
-function listAnswers({ name, samples = [], more }) {
+function listAnswers({ name, samples = [], more, roast }) {
   const rows = samples.map(one => `<li${one.name === name ? ' class="yours"' : ''}>${shape(beastOf(one.price))}<b>${safe(one.name)}</b><em>${one.price}</em></li>`);
-  return `<ol>${rows.join('')}</ol>${more ? `<p>And ${more.toLocaleString('en')} more out there.</p>` : ''}`;
+  return `${roast ? `<p class="burn">${safe(roast)}</p>` : ''}<ol>${rows.join('')}</ol>${more ? `<p>And ${more.toLocaleString('en')} more out there.</p>` : ''}`;
 }
 
 function showEnd() {
@@ -551,12 +582,13 @@ $('title').innerHTML = [...'Squatch'].map((letter, i) => `<span class="letter dr
 $('title').addEventListener('pointerover', e => e.target.classList.contains('letter') && e.target.classList.add('hop'));
 $('title').addEventListener('animationend', e => { e.target.className = 'letter'; e.target.style.animationDelay = ''; });
 
-let tasting = false;
+let tasting = false, sips = 0;
 $('taste').addEventListener('submit', async e => {
   e.preventDefault();
   const typed = $('sip').value.trim();
   if (!typed || tasting) return;
   tasting = true;
+  const sip = ++sips, burnDrink = line => { if (line && sip === sips) $('verdict').lastElementChild.textContent = line; };
   $('verdict').innerHTML = `<p class="busy">Checking${BUSY_DOTS}</p>`;
   let verdict;
   try {
@@ -567,7 +599,8 @@ $('taste').addEventListener('submit', async e => {
   }
   tasting = false;
   if (!verdict.sale) {
-    $('verdict').innerHTML = `<p>${safe(verdict.hint)}</p>`;
+    $('verdict').innerHTML = `<p>${safe(verdict.hint)}</p><p class="burn"></p>`;
+    verdict.roast?.then(burnDrink);
     return;
   }
   const { name, price } = verdict.sale, beast = beastOf(price), rare = price === 100;
@@ -576,7 +609,8 @@ $('taste').addEventListener('submit', async e => {
     $('art').classList.toggle('rays', rare);
     Dots.show(beast.img);
   }
-  $('verdict').innerHTML = `<p>${safe(name)}</p><p class="show">${beast.name}, ${price}</p><p>${beast.quip}</p>`;
+  $('verdict').innerHTML = `<p>${safe(name)}</p><p class="show">${beast.name}, ${price}</p><p class="burn"></p>`;
+  orSpare(verdict.roast, price).then(burnDrink);
   $('sip').select();
 });
 for (const [list, light] of [['beasts', lightBeast], ['fields', lightField]])
