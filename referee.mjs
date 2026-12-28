@@ -10,9 +10,9 @@ const DAYS_AHEAD = 4, SPARE_DAYS = 2;
 // Soal dari packs/ yang disimpen di memori. Kalo lebih, yang paling lama ga kepake dibuang
 const WARM = 40;
 
-export function makeReferee({ QUESTIONS, COUNTRY_NAMES, DAILY, Match, readPack }) {
+export function makeReferee({ QUESTIONS, COUNTRY_NAMES, DAILY, Match, words, readPack }) {
   const byId = Object.fromEntries(QUESTIONS.map(q => [q.id, q])), warm = new Map();
-  Match.prepare(QUESTIONS.filter(q => q.a), COUNTRY_NAMES);
+  Match.prepare(QUESTIONS.filter(q => q.a), COUNTRY_NAMES, words);
 
   async function load(id) {
     const q = byId[id];

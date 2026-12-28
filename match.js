@@ -12,8 +12,10 @@ const Match = (() => {
   const FILLER = new Set('a an the my your his her their our its some someone something somebody people very really too so lots lot of in on at for to with from and or get gets getting go goes going have has having make makes making do does doing be being is are was take takes taking use using give giving i we you they he she it when will'.split(' '));
   const REFUSING = new Set(['no', 'not', 'never', 'dont', 'without', 'cant', 'cannot', 'bad']);
   const SPARE_WORDS = 2;
+  // Tingkat 4 ke atas, yaitu jawaban 80 dan 100 poin
+  const PRICEY_TIER = 4;
   const TITLE = /^\s*(?:general|jenderal|jendral|king|queen|prince|princess|pangeran|raja|ratu|sultan|emperor|empress|president|presiden|sir|lady|lord|saint|dr|mr|mrs|bung|pak|bapak|ibu|coach|prophet|pope|raden|kapten|captain)\.?\s+(?=\S)/i;
-  let known = new Set();
+  let known = new Set(), dictionary = new Set();
 
   // cries, crying, cried jadi satu bentuk
   function stem(word) {
@@ -54,6 +56,8 @@ const Match = (() => {
         if (sparesOf(typed, core)) { found = answer; longest = core; }
       }
     }
+    // Apple juice bukan apple, toilet break bukan toilet. Kalo cuma dua kata, yang belakang yang nentuin bendanya
+    if (typed.length === 2 && longest.length === 1 && typed[0] === longest[0] && typed[1] !== typed[0]) return null;
     return found && !isOtherKind(q, typed, longest) ? found : null;
   }
 
@@ -151,7 +155,8 @@ const Match = (() => {
     q.answers = [...new Set(q.keys.values())].filter(answer => answer !== 'unclear');
   }
 
-  function prepare(questions, otherNames) {
+  function prepare(questions, otherNames, words) {
+    dictionary = new Set(words.split('\n'));
     questions.forEach(index);
     known = new Set([...questions.flatMap(q => [...q.keys.keys()]), ...otherNames.split(',').map(squash)]);
   }
@@ -191,14 +196,20 @@ const Match = (() => {
     const best = (answer, rate) => ({ answer, score: answer.spellings.reduce((top, s) => Math.max(top, rate(s)), -Infinity) });
 
     const typed = wordsOf(text);
+    // Mexican revolution ejaannya udah bener, jadi jangan dikoreksi jadi American Revolution. Yang boleh beda cuma akhiran, kayak chalks sama chalk.
+    // Nama orang ga ikut, soalnya Micheal juga nama beneran
+    const isSpelled = !q.last && typed.every(word => dictionary.has(word));
+    const roots = typed.map(stem).join(' '), isSameRoot = s => s.words.map(stem).join(' ') === roots;
     // Tiap kata harus mirip, biar Klepon cake ga jadi Lemon cake dan pemberontakan PKI ga jadi pemberontakan Taiping
     const everyWord = (s, tier) => {
+      // Poin gede jangan dari tebak-tebakan, biar kirigami ga jadi Kiribati terus dapet 100
+      if (tier >= PRICEY_TIER) return false;
       if (!s.text) return s.key.length >= key.length - 2;
       const near = (word, other) => {
         // Orang jarang typo di huruf depan, jadi kalo itu juga beda ngitungnya dari kata yang lebih pendek
         const isSameStart = word[0] === other[0], length = isSameStart ? word.length : Math.min(word.length, other.length);
         // Billy Eilish pasti maksudnya Billie Eilish, tapi Steve Parrot bukan Steve Barron yang jarang dikenal
-        const share = !q.last ? 3 : isSameStart && tier < 2 ? 2 : 4;
+        const share = !isSameStart ? 4 : !q.last ? 3 : tier < 2 ? 2 : 4;
         const allowed = Math.max(1, Math.floor(length / share));
         // Beda panjangnya aja udah kelewat, jadi ga usah dihitung
         return (allowed > 4 || Math.abs(word.length - other.length) <= allowed) && editDistance(word, other, 4) <= allowed;
@@ -212,9 +223,10 @@ const Match = (() => {
     if (key.length >= 4 && !elsewhere && !VAGUE.has(key)) {
       const allowed = key.length < 6 ? 1 : key.length < 10 ? 2 : 3;
       const typo = pick(q.answers.map(answer => best(answer, s => {
+        if (isSpelled && !isSameRoot(s)) return -9;
         if (s.key.length < 4 || Math.abs(s.key.length - key.length) > allowed || s.key.replace(/\D/g, '') !== digits) return -9;
         const gap = editDistance(key, s.key, allowed);
-        return gap <= allowed && gap / s.key.length <= 0.26 && (gap < 2 || everyWord(s, answer.tier)) ? -gap : -9;
+        return gap <= allowed && gap / s.key.length <= 0.29 && (gap < 2 || everyWord(s, answer.tier)) ? -gap : -9;
       })), -3, 1);
       // Kata pendek yang cuma mirip nama belakang harus orang yang emang dikenal, biar kili ga jadi Aleksis Kivi
       if (typo && (key.length >= 6 || typo.tier < 2 || typo === 'unclear' || typo.spellings.some(s => s.text && editDistance(key, s.key) <= allowed))) return typo;
@@ -222,7 +234,7 @@ const Match = (() => {
 
     if (typed.some(word => word.length >= 4 && !VAGUE.has(word))) {
       const partial = pick(q.answers.map(answer => best(answer, s => {
-        if (!typed.every(word => s.words.some(other => sameWord(word, other)))) return 0;
+        if (!typed.every(word => s.words.some(other => isSpelled ? stem(word) === stem(other) : sameWord(word, other)))) return 0;
         return 0.5 + 0.5 * typed.join('').length / s.words.join('').length;
       })), 0.6, 0.03);
       // Yang diminta dua nama, jadi Taylor Swift doang belum cukup. El Clasico boleh ditulis clasico
@@ -246,7 +258,7 @@ const Match = (() => {
       if (partial) return partial;
     }
 
-    if (key.length < 6 || elsewhere) return null;
+    if (key.length < 6 || elsewhere || isSpelled) return null;
     const vector = trigrams(key), most = Math.max(...vector.values());
     const alike = (s, tier) => canReach(vector, most, s.key, 0.66) && s.key.replace(/\D/g, '') === digits && everyWord(s, tier);
     return pick(q.answers.map(answer => best(answer, s => alike(s, answer.tier) ? cosine(vector, trigrams(s.key)) : 0)), 0.66, 0.08);

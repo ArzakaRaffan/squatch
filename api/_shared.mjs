@@ -11,7 +11,7 @@ const PER_MINUTE = 90;
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const bank = new Function(`${read('questions.js')};${read('daily.js')};${read('match.js')};return { QUESTIONS, COUNTRY_NAMES, DAILY, Match }`)();
-export const referee = makeReferee({ ...bank, readPack: async pack => JSON.parse(read(`packs/${pack}.json`)) });
+export const referee = makeReferee({ ...bank, words: read('dictionary.txt'), readPack: async pack => JSON.parse(read(`packs/${pack}.json`)) });
 
 export async function redis(commands) {
   const reply = await fetch(`${process.env.KV_REST_API_URL}/pipeline`, {
