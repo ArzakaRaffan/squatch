@@ -56,8 +56,8 @@ const Match = (() => {
         if (sparesOf(typed, core)) { found = answer; longest = core; }
       }
     }
-    // Apple juice bukan apple, toilet break bukan toilet. Kalo cuma dua kata, yang belakang yang nentuin bendanya
-    if (typed.length === 2 && longest.length === 1 && typed[0] === longest[0] && typed[1] !== typed[0]) return null;
+    // Apple juice bukan apple, play chess with me bukan play. Kalo yang kena cuma kata depannya, biar juri yang nentuin
+    if (longest.length === 1 && typed[0] === longest[0] && typed.some(word => word !== typed[0])) return null;
     return found && !isOtherKind(q, typed, longest) ? found : null;
   }
 
