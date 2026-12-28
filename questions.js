@@ -3910,6 +3910,20 @@ const QUESTIONS = [
   { id: 'fi-barbie', cat: 'culture', img: 'crown', q: 'Name something you associate with Barbie', note: 'The doll, the film, the colour', pack: 'gx9', easy: true, loose: true },
   { id: 'ge-tokyo', cat: 'geography', img: 'city', q: 'Name something you see or think of in Tokyo', note: 'Or anywhere in Japan, really', pack: 'gx9', easy: true, loose: true },
   { id: 'ge-safrica', cat: 'geography', img: 'leopard', q: 'Name something you associate with South Africa', note: 'Food, people, places, anything', pack: 'gx9', easy: true, loose: true },
+  { id: 'fd-beckham', cat: 'football', img: 'football', q: 'Name something David Beckham is known for', note: 'Pitch, fashion, family', pack: 'gx10', easy: true, loose: true },
+  { id: 'fd-manutd', cat: 'football', img: 'football', q: 'Name something you associate with Manchester United', note: 'Players, places, good days and bad ones', pack: 'gx10', easy: true, loose: true },
+  { id: 'fd-clasico', cat: 'football', img: 'football', q: 'Name something you associate with Real Madrid or Barcelona', note: 'El Clasico in one word or name', pack: 'gx10', easy: true, loose: true },
+  { id: 'fd-legends', cat: 'football', img: 'football', q: 'Name something Pele or Maradona is known for', note: 'Either one counts', pack: 'gx10', easy: true, loose: true },
+  { id: 'bd-lakersbulls', cat: 'basketball', img: 'hoop', q: 'Name something you associate with the Lakers or the Bulls', note: 'Players, colours, trophies', pack: 'gx10', easy: true, loose: true },
+  { id: 'mu-eminem', cat: 'music', img: 'mic', q: 'Name something you associate with Eminem', note: 'Songs, people, looks, anything', pack: 'gx10', easy: true, loose: true },
+  { id: 'mu-rihanna', cat: 'music', img: 'mic', q: 'Name something you associate with Rihanna', note: 'Songs, make-up, fashion', pack: 'gx10', easy: true, loose: true },
+  { id: 'mu-bobmarley', cat: 'music', img: 'drum', q: 'Name something you associate with Bob Marley or reggae', note: 'Songs, looks, islands', pack: 'gx10', easy: true, loose: true },
+  { id: 'do-zombie', cat: 'general', img: 'torch', q: 'Name something you would do or need in a zombie apocalypse', note: 'Think fast', pack: 'gx10', easy: true, loose: true },
+  { id: 'do-horror', cat: 'general', img: 'moon', q: 'Name something that always happens in a horror film', note: 'Do not go in there', pack: 'gx10', easy: true, loose: true },
+  { id: 'fo-cakeput', cat: 'general', img: 'bread', q: 'Name something you put in or on a cake', note: 'Baking or decorating', pack: 'gx10', easy: true, loose: true },
+  { id: 'do-dogdo', cat: 'general', img: 'bone', q: 'Name something a dog does', note: 'Good boys and bad boys', pack: 'gx10', easy: true, loose: true },
+  { id: 'do-marry', cat: 'general', img: 'crown', q: 'Name a reason people get married', note: 'Romantic or not', pack: 'gx10', easy: true, loose: true },
+  { id: 'do-alienweird', cat: 'general', img: 'stars', q: 'Name something aliens would find strange about humans', note: 'Look at us from outside', pack: 'gx10', easy: true, loose: true },
 ];
 
 // Biar nama negara lain ga dianggap typo
