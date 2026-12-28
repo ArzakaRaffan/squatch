@@ -3988,6 +3988,19 @@ const QUESTIONS = [
   { id: 'mu-singabout', cat: 'music', img: 'mic', q: 'Name something people sing about', note: 'Feelings, people, things, places', pack: 'gx15', easy: true, loose: true },
   { id: 'ge-roadwindow', cat: 'geography', img: 'car', q: 'Name something you see from the window of a car, bus or train', note: 'Outside', pack: 'gx15', easy: true, loose: true },
   { id: 'cu-romfilm', cat: 'culture', img: 'flower', q: 'Name something that always happens in a romantic film', note: 'Scenes, objects, people', pack: 'gx15', easy: true, loose: true },
+  { id: 'do-mirror', cat: 'general', img: 'glass', q: 'Name something people do in front of a mirror', pack: 'gx16', easy: true, loose: true },
+  { id: 'do-powercut', cat: 'general', img: 'bulb', q: 'Name something you do when the power goes out', note: 'No electricity at home', pack: 'gx16', easy: true, loose: true },
+  { id: 'ob-runout', cat: 'general', img: 'cart', q: 'Name something that always runs out when you need it', pack: 'gx16', easy: true, loose: true },
+  { id: 'ob-beep', cat: 'general', img: 'clock', q: 'Name something that beeps', pack: 'gx16', easy: true, loose: true },
+  { id: 'do-dogsay', cat: 'general', img: 'dog', q: 'Name something your dog would say if it could talk', note: 'Or your cat', pack: 'gx16', easy: true, loose: true },
+  { id: 'ob-spill', cat: 'general', img: 'cup', q: 'Name something you do not want to spill', pack: 'gx16', easy: true, loose: true },
+  { id: 'mu-neighbour', cat: 'music', img: 'trophy', q: 'Name an instrument you do not want your neighbour to play', pack: 'gx16', easy: true, loose: true },
+  { id: 'do-taxi', cat: 'general', img: 'car', q: 'Name something a taxi driver says or asks', pack: 'gx16', easy: true, loose: true },
+  { id: 'pl-library', cat: 'general', img: 'book', q: 'Name something you find in a library or bookshop', pack: 'gx16', easy: true, loose: true },
+  { id: 'fd-captain', cat: 'football', img: 'badge', q: 'Name something a football captain does or has', pack: 'gx16', easy: true, loose: true },
+  { id: 'bd-firsttime', cat: 'basketball', img: 'hoop', q: 'Name something that goes wrong the first time you play basketball', pack: 'gx16', easy: true, loose: true },
+  { id: 'ge-coldlive', cat: 'geography', img: 'mountain', q: 'Name something people in very cold countries have or do', pack: 'gx16', easy: true, loose: true },
+  { id: 'do-firstflat', cat: 'general', img: 'sofa', q: 'Name something you need when you move into your first home', pack: 'gx16', easy: true, loose: true },
 ];
 
 // Biar nama negara lain ga dianggap typo

@@ -272,11 +272,11 @@ const Match = (() => {
     return pick(q.answers.map(answer => best(answer, s => alike(s, answer.tier) ? cosine(vector, trigrams(s.key)) : 0)), 0.66, 0.08);
   }
 
-  // Ngetik ulang kata dari soalnya, kayak time capsule di soal time capsule, cuma sah kalo emang ada persis di daftar
+  // Ngetik ulang kata dari soalnya, kayak time capsule di soal time capsule, cuma sah kalo emang ada di daftar, boleh beda tunggal jamak
   const isEcho = (q, text) => q.cat !== 'words' && !q.keys.has(keyFor(q, text)) && coreOf(text).every(word => q.asked.has(word));
 
   function find(q, text) {
-    if (isEcho(q, text)) return null;
+    if (isEcho(q, text)) { const same = coreOf(text).join(' '); return q.keys.get(keyFor(q, same)) ?? q.keys.get(keyFor(q, same + 's')) ?? null; }
     const answer = findClose(q, text);
     // Gelar di depan nama boleh ikut diketik, kayak jendral Sudirman. Soal huruf engga, soalnya gelarnya bisa ikut kehitung
     if (!answer && q.last && !q.start && TITLE.test(text) && !/\s[ivx]+\s*$/i.test(text)) return findClose(q, text.replace(TITLE, ''));
@@ -292,10 +292,10 @@ const Match = (() => {
     return named.reduce((best, s) => rate(s) > rate(best) + 0.01 ? s : best).text;
   }
 
-  // Yang dilolosin juri. Kalo nama rapinya ternyata udah ada di daftar, poinnya ikut yang di daftar
+  // Yang dilolosin juri. Kalo nama rapinya ternyata udah ada di daftar, poinnya ikut yang di daftar. Yang cuma ngulang kata soal selalu paling murah
   function accept(q, text, name, tier) {
-    const known = q.keys.get(keyFor(q, name));
-    const answer = known && known !== 'unclear' ? known : answerOf(q, [name], tier, q.answers.length);
+    const known = q.keys.get(keyFor(q, name)), echo = isEcho(q, text);
+    const answer = !echo && known && known !== 'unclear' ? known : answerOf(q, [name], echo ? 0 : tier, q.answers.length);
     q.keys.set(keyFor(q, text), answer);
     return answer;
   }
