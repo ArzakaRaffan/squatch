@@ -13,7 +13,7 @@ const Match = (() => {
   const REFUSING = new Set(['no', 'not', 'never', 'dont', 'without', 'cant', 'cannot', 'bad']);
   const SPARE_WORDS = 2;
   // Tingkat 4 ke atas, yaitu jawaban 80 dan 100 poin
-  const PRICEY_TIER = 4;
+  const PRICEY_TIER = 4, PRICEY_GAP = 0.24;
   const TITLE = /^\s*(?:general|jenderal|jendral|king|queen|prince|princess|pangeran|raja|ratu|sultan|emperor|empress|president|presiden|sir|lady|lord|saint|dr|mr|mrs|bung|pak|bapak|ibu|coach|prophet|pope|raden|kapten|captain)\.?\s+(?=\S)/i;
   let known = new Set(), dictionary = new Set();
 
@@ -200,12 +200,15 @@ const Match = (() => {
     // Nama orang ga ikut, soalnya Micheal juga nama beneran
     const isSpelled = !q.last && typed.every(word => dictionary.has(word));
     const roots = typed.map(stem).join(' '), isSameRoot = s => s.words.map(stem).join(' ') === roots;
-    // Columbia sama hungry juga kata beneran, tapi kalo cuma selisih satu huruf dari jawaban populer ya pasti maksudnya itu
-    const isSlip = (s, tier) => tier < 2 && key.length >= 6 && key[0] === s.key[0] && editDistance(key, s.key, 1) < 2;
+    // Columbia sama hungry juga kata beneran, tapi kalo cuma selisih satu huruf dari jawaban populer ya pasti maksudnya itu.
+    // Tiga kata ke atas boleh selisih dua, soalnya hampir ga mungkin kebetulan mirip
+    const isSlip = (s, tier) => key.length >= 6 && key[0] === s.key[0] && (typed.length > 2 ? editDistance(key, s.key, 2) < 3 : tier < 2 && editDistance(key, s.key, 1) < 2);
+    // Central Africa itu Central African Republic
+    const isSameStem = (word, other) => stem(word) === stem(other) || typed.length > 1 && word.length >= 5 && sameWord(word, other) && other.startsWith(word);
     // Tiap kata harus mirip, biar Klepon cake ga jadi Lemon cake dan pemberontakan PKI ga jadi pemberontakan Taiping
     const everyWord = (s, tier) => {
-      // Poin gede jangan dari tebak-tebakan, biar kirigami ga jadi Kiribati terus dapet 100
-      if (tier >= PRICEY_TIER) return false;
+      // Poin gede jangan dari tebak-tebakan, biar kirigami ga jadi Kiribati terus dapet 100. Leichenstein masih boleh, ejaannya deket banget
+      if (tier >= PRICEY_TIER && (key[0] !== s.key[0] || editDistance(key, s.key) > s.key.length * PRICEY_GAP)) return false;
       if (!s.text) return s.key.length >= key.length - 2;
       const near = (word, other) => {
         // Orang jarang typo di huruf depan, jadi kalo itu juga beda ngitungnya dari kata yang lebih pendek
@@ -236,7 +239,7 @@ const Match = (() => {
 
     if (typed.some(word => word.length >= 4 && !VAGUE.has(word))) {
       const partial = pick(q.answers.map(answer => best(answer, s => {
-        if (!typed.every(word => s.words.some(other => isSpelled ? stem(word) === stem(other) : sameWord(word, other)))) return 0;
+        if (!typed.every(word => s.words.some(other => isSpelled ? isSameStem(word, other) : sameWord(word, other)))) return 0;
         return 0.5 + 0.5 * typed.join('').length / s.words.join('').length;
       })), 0.6, 0.03);
       // Yang diminta dua nama, jadi Taylor Swift doang belum cukup. El Clasico boleh ditulis clasico
