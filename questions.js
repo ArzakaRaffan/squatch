@@ -3887,7 +3887,7 @@ const QUESTIONS = [
   { id: 'ge-turkey', cat: 'geography', img: 'crescent', q: 'Name something you associate with Turkey', note: 'The country, though the bird was close', pack: 'gx7', easy: true, loose: true },
   { id: 'ge-ireland', cat: 'geography', img: 'crown', q: 'Name something you associate with Ireland', note: 'Food, people, places, anything', pack: 'gx7', easy: true, loose: true },
   { id: 'ge-argentina', cat: 'geography', img: 'football', q: 'Name something you associate with Argentina', note: 'Food, people, places, anything', pack: 'gx7', easy: true, loose: true },
-  { id: 'cu-potter', cat: 'culture', img: 'torch', q: 'Name a person, place or thing from Harry Potter', note: 'Books, films, anything magic', pack: 'gx8', easy: true, loose: true },
+  { id: 'cu-potter', cat: 'culture', img: 'torch', q: 'Name a place, object, creature or spell from Harry Potter', note: 'Anything but a person', pack: 'gx8', easy: true, loose: true },
   { id: 'cu-starwars', cat: 'culture', img: 'stars', q: 'Name a person, place or thing from Star Wars', note: 'Any film or series', pack: 'gx8', easy: true, loose: true },
   { id: 'cu-spongebob', cat: 'culture', img: 'ship', q: 'Name a person, place or thing from SpongeBob SquarePants', note: 'Under the sea', pack: 'gx8', easy: true, loose: true },
   { id: 'cu-magicword', cat: 'culture', img: 'torch', q: 'Name a magic word, a spell or something a magician says', note: 'Real, fake or from a story', pack: 'gx8', easy: true, loose: true },
@@ -3898,6 +3898,18 @@ const QUESTIONS = [
   { id: 'mu-queenband', cat: 'music', img: 'crown', q: 'Name something you associate with the band Queen', note: 'Songs, people, looks, anything', pack: 'gx8', easy: true, loose: true },
   { id: 'mu-gaga', cat: 'music', img: 'mic', q: 'Name something you associate with Lady Gaga', note: 'Songs, looks, films, anything', pack: 'gx8', easy: true, loose: true },
   { id: 'mu-beyonce', cat: 'music', img: 'crown', q: 'Name something you associate with Beyonce', note: 'Songs, people, looks, anything', pack: 'gx8', easy: true, loose: true },
+  { id: 'cu-minecraft', cat: 'culture', img: 'torch', q: 'Name something from Minecraft', note: 'Blocks, mobs, tools, anything', pack: 'gx9', easy: true, loose: true },
+  { id: 'cu-mario', cat: 'culture', img: 'crown', q: 'Name a character, item or place from the Super Mario games', note: 'Karts and parties count too', pack: 'gx9', easy: true, loose: true },
+  { id: 'cu-simpsons', cat: 'culture', img: 'atom', q: 'Name a character, place or thing from The Simpsons', note: 'Yellow and otherwise', pack: 'gx9', easy: true, loose: true },
+  { id: 'cu-friends', cat: 'culture', img: 'sofa', q: 'Name a character, place or thing from the TV show Friends', note: 'Could this BE any easier?', pack: 'gx9', easy: true, loose: true },
+  { id: 'fi-lotr', cat: 'culture', img: 'mountain', q: 'Name a character, place or thing from The Lord of the Rings or The Hobbit', note: 'Books or films', pack: 'gx9', easy: true, loose: true },
+  { id: 'tv-got', cat: 'culture', img: 'dragon', q: 'Name a character, place or thing from Game of Thrones or House of the Dragon', note: 'Books count too', pack: 'gx9', easy: true, loose: true },
+  { id: 'fi-bond', cat: 'culture', img: 'car', q: 'Name a person, place or thing from the James Bond films', note: 'Actors, villains, gadgets, songs', pack: 'gx9', easy: true, loose: true },
+  { id: 'fi-shrek', cat: 'culture', img: 'crown', q: 'Name a character, place or thing from Shrek', note: 'Any of the films, Puss in Boots too', pack: 'gx9', easy: true, loose: true },
+  { id: 'fi-batman', cat: 'culture', img: 'city', q: 'Name a character, place or thing from Batman', note: 'Comics, films, games, cartoons', pack: 'gx9', easy: true, loose: true },
+  { id: 'fi-barbie', cat: 'culture', img: 'crown', q: 'Name something you associate with Barbie', note: 'The doll, the film, the colour', pack: 'gx9', easy: true, loose: true },
+  { id: 'ge-tokyo', cat: 'geography', img: 'city', q: 'Name something you see or think of in Tokyo', note: 'Or anywhere in Japan, really', pack: 'gx9', easy: true, loose: true },
+  { id: 'ge-safrica', cat: 'geography', img: 'leopard', q: 'Name something you associate with South Africa', note: 'Food, people, places, anything', pack: 'gx9', easy: true, loose: true },
 ];
 
 // Biar nama negara lain ga dianggap typo
