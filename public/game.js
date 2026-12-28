@@ -179,6 +179,7 @@ function wake(button) {
 
 function show(screen) {
   game.screen = screen;
+  closeDial();
   for (const id of ['start', 'play', 'result', 'end']) $(id).hidden = id !== screen;
   $('stage').className = screen;
   $('title').hidden = $('ladder').hidden = $('tour').hidden = screen !== 'start';
@@ -196,6 +197,7 @@ function show(screen) {
   }).join('');
 }
 
+const pictureOf = q => q.img || CATS[q.cat].img;
 function spot(rung) {
   [...$('ladder').children].forEach((item, i) => { item.className = i === rung ? 'now' : ''; });
   Dots.show(BEASTS[rung].img);
@@ -340,7 +342,7 @@ function openRound() {
   $('hint').textContent = '';
   $('burn').textContent = '';
   guesses++;
-  Dots.show(q.img || CATS[q.cat].img);
+  Dots.show(pictureOf(q));
   $('guess').focus({ preventScroll: true });
   // Servernya nyiapin jawaban soal ini dari sekarang, sekalian nyatet kapan soal Daily-nya dibuka
   opening = ask(...askedNow());
@@ -369,6 +371,44 @@ const NO_SALE = { name: 'No answer', said: 'No answer', price: 0, typed: '', sam
 const askedNow = more => game.day ? ['daily', { day: game.day, round: game.sales.length, ...more }] : ['guess', { id: game.ids[game.sales.length], ...more }];
 const busyLine = text => { $('hint').innerHTML = `<span class="busy">${text}${BUSY_DOTS}</span>`; };
 
+// Selama jawabannya dicek ada jarum lift yang ngayun, jadi nunggunya sekalian nonton. Begitu ada putusan,
+// jarumnya turun dulu, terus naik ngelewatin makhluk satu-satu sampe berenti di punya pemain
+const REST = -90, FLOORS = [-75, -45, -15, 15, 45, 75], SWING_MS = 1000, DROP_MS = 220, HOLD_MS = 350;
+// Makin tinggi makin pelan, biar deg-degan
+const CLIMB_MS = [170, 170, 190, 220, 270, 360];
+$('dial').querySelector('ol').innerHTML = BEASTS.map((beast, i) => `<li style="--x:${Math.sin(FLOORS[i] * Math.PI / 180)};--y:${Math.cos(FLOORS[i] * Math.PI / 180)}">${shape(beast)}</li>`).join('');
+const pause = ms => new Promise(done => setTimeout(done, ms));
+let swing = null;
+const angleNow = () => parseFloat(getComputedStyle($('needle')).rotate);
+function openDial() {
+  if (Calm.matches) return;
+  Dots.clear();
+  $('dial').hidden = false;
+  swing = $('needle').animate([{ rotate: `${REST}deg`, easing: 'ease-in-out' }, { rotate: `${-REST}deg`, easing: 'ease-in-out' }], { duration: SWING_MS, iterations: Infinity, direction: 'alternate' });
+  lightFloor();
+}
+function lightFloor() {
+  if ($('dial').hidden) return;
+  const angle = angleNow(), floor = FLOORS.findIndex(at => Math.abs(at - angle) < 15);
+  [...$('dial').querySelectorAll('li')].forEach((item, i) => { item.className = i === floor ? 'now' : ''; });
+  $('dial').querySelector('b').textContent = floor < 0 ? '' : BEASTS[floor].name;
+  requestAnimationFrame(lightFloor);
+}
+async function landDial(price) {
+  if ($('dial').hidden) return;
+  const from = angleNow(), rung = PRICES.indexOf(price), fall = DROP_MS * (from - REST) / (2 * -REST);
+  const stops = [{ angle: from, at: 0 }, { angle: REST, at: fall }];
+  for (let i = 0; i <= rung; i++) stops.push({ angle: FLOORS[i], at: stops[stops.length - 1].at + CLIMB_MS[i] });
+  const length = Math.max(1, stops[stops.length - 1].at);
+  swing.cancel();
+  swing = $('needle').animate(stops.map(({ angle, at }) => ({ rotate: `${angle}deg`, offset: at / length, easing: 'cubic-bezier(.5,0,.2,1)' })), { duration: length, fill: 'forwards' });
+  await pause(length + (rung < 0 ? 0 : HOLD_MS));
+}
+function closeDial() {
+  swing?.cancel();
+  $('dial').hidden = true;
+}
+
 // last: waktunya abis atau soalnya dilewatin, jadi hasilnya langsung final
 let guesses = 0;
 async function settle(typed, last = false) {
@@ -377,7 +417,10 @@ async function settle(typed, last = false) {
   guesses++;
   clearInterval(ticker);
   $('burn').textContent = '';
-  if (typed) busyLine('Checking');
+  if (typed) {
+    busyLine('Checking');
+    openDial();
+  }
   const slow = setTimeout(() => busyLine('Taking a closer look'), SLOW_MS);
   await painted();
   let verdict;
@@ -390,11 +433,16 @@ async function settle(typed, last = false) {
     verdict = last ? { sale: NO_SALE } : { hint: 'Could not check that. Look at your connection and submit again.' };
   }
   clearTimeout(slow);
+  if (game === round) await landDial(verdict.sale?.price);
   // Keburu balik ke home
   if (game !== round) return;
   checking = false;
   if (verdict.taken) return leaveTaken();
   if (verdict.sale) return sell(verdict.sale, verdict.roast);
+  if (!$('dial').hidden) {
+    closeDial();
+    Dots.show(pictureOf(byId[round.ids[round.sales.length]]));
+  }
   const back = Math.min(refund, performance.now() - started);
   refund -= back;
   deadline += back;
@@ -429,7 +477,7 @@ function sell(sale, roast) {
 
 // Ledekannya ditulis barengan sama penilaian. Kalo AI-nya kelamaan atau ga mau, pake yang udah disiapin
 const ROAST_MS = 2500;
-const orSpare = (roast, price) => Promise.race([roast, new Promise(done => setTimeout(done, ROAST_MS))]).then(line => line || shuffle([...beastOf(price).roasts])[0]);
+const orSpare = (roast, price) => Promise.race([roast, pause(ROAST_MS)]).then(line => line || shuffle([...beastOf(price).roasts])[0]);
 async function tease(sale, roast) {
   $('quip').innerHTML = `<span class="busy">${BUSY_DOTS}</span>`;
   sale.roast = await orSpare(roast, sale.price);
