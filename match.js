@@ -191,11 +191,12 @@ const Match = (() => {
     const best = (answer, rate) => ({ answer, score: answer.spellings.reduce((top, s) => Math.max(top, rate(s)), -Infinity) });
 
     const typed = wordsOf(text);
-    // Tiap kata harus mirip, biar Stephen King ga jadi Stephen Hawking dan pemberontakan PKI ga jadi pemberontakan Taiping
+    // Tiap kata harus mirip, biar Klepon cake ga jadi Lemon cake dan pemberontakan PKI ga jadi pemberontakan Taiping
     const everyWord = s => {
       if (!s.text) return s.key.length >= key.length - 2;
       const near = (word, other) => {
-        const allowed = q.last ? Math.ceil(word.length / 2) : Math.max(1, Math.floor(word.length / 3));
+        // Orang jarang typo di huruf depan, jadi kalo itu juga beda ngitungnya dari kata yang lebih pendek
+        const allowed = q.last ? Math.ceil(word.length / 2) : Math.max(1, Math.floor((word[0] === other[0] ? word.length : Math.min(word.length, other.length)) / 3));
         // Beda panjangnya aja udah kelewat, jadi ga usah dihitung
         return (allowed > 4 || Math.abs(word.length - other.length) <= allowed) && editDistance(word, other, 4) <= allowed;
       };
