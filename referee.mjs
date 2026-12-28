@@ -57,7 +57,8 @@ export function makeReferee({ QUESTIONS, COUNTRY_NAMES, DAILY, Match, readPack }
     if (verdict.missed) {
       const passed = await appeal(q, typed);
       q = await load(id);
-      if (passed) verdict = { answer: Match.accept(q, typed, passed.name, passed.tier) };
+      if (passed?.unchecked) verdict = { hint: `Could not check "${typed}" right now. Try again or name something else.` };
+      else if (passed) verdict = { answer: Match.accept(q, typed, passed.name, passed.tier) };
     }
     if (verdict.answer || last) return { sale: saleOf(q, verdict.answer, typed) };
     return { hint: verdict.hint };
