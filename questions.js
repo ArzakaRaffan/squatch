@@ -4601,6 +4601,9 @@ const QUESTIONS = [
   { id: 'ob-beachfind', cat: 'general', img: 'ship', q: 'Name something you find or see on a beach', pack: 'gx54', easy: true, loose: true },
   { id: 'ob-savefire', cat: 'general', img: 'torch', q: 'Name something you would save if your house was on fire', pack: 'gx54', easy: true, loose: true },
   { id: 'ob-studentcomplain', cat: 'general', img: 'book', q: 'Name something students complain about', pack: 'gx54', easy: true, loose: true },
+  { id: 'ob-stepon', cat: 'general', img: 'boot', q: 'Name something you would hate to step on barefoot', pack: 'gx55', easy: true, loose: true },
+  { id: 'ob-ruinholiday', cat: 'general', img: 'globe', q: 'Name something that ruins a holiday', pack: 'gx55', easy: true, loose: true },
+  { id: 'ob-washing', cat: 'general', img: 'hat', q: 'Name something you put in a washing machine', pack: 'gx55', easy: true, loose: true },
 ];
 
 // Biar nama negara lain ga dianggap typo
