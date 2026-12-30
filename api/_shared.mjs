@@ -20,7 +20,6 @@ function openPool() {
   const soon = new Set(referee.soonIds());
   return bank.QUESTIONS.filter(q => !soon.has(q.id) && q.id !== TASTER);
 }
-export const drawFor = (cat, seen) => bank.Draw.questions(cat, openPool(), seen);
 export const drawWide = (cat, seen, count) => bank.Draw.wide(cat, openPool(), seen, count);
 
 export async function redis(commands) {
@@ -33,6 +32,24 @@ export async function redis(commands) {
   const answers = await reply.json(), failed = answers.find(answer => answer.error);
   if (failed) throw new Error(failed.error);
   return answers.map(answer => answer.result);
+}
+
+// Dengerin satu saluran Redis sampe signal-nya dibatalin. onOpen dipanggil begitu nyambung
+export async function hear(channel, signal, onOpen, onNote) {
+  const reply = await fetch(`${process.env.KV_REST_API_URL}/subscribe/${channel}`, {
+    method: 'POST', headers: { Authorization: `Bearer ${process.env.KV_REST_API_TOKEN}`, Accept: 'text/event-stream' }, signal,
+  });
+  if (!reply.ok) throw new Error(`Redis ${reply.status}`);
+  let waiting = '';
+  for await (const part of reply.body.pipeThrough(new TextDecoderStream())) {
+    const lines = (waiting + part).split('\n');
+    waiting = lines.pop();
+    for (const line of lines) {
+      const [, kind, note] = /^data: ?(\w+),[^,]*,(.*)$/.exec(line.trimEnd()) ?? [];
+      if (kind === 'subscribe') onOpen();
+      if (kind === 'message') onNote(note);
+    }
+  }
 }
 
 function fromSite(request) {

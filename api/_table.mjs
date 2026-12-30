@@ -8,9 +8,17 @@ export function readRules(sent) {
   return Object.entries(rules).every(([name, pick]) => RULES[name].picks.includes(pick)) ? rules : null;
 }
 
-export const spotOf = code => `meja:${code}`;
+// Tanpa huruf hidup biar ga jadi kata aneh, tanpa Y biar ga ketuker sama V
+export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE_LENGTH = 5;
+const CODE = new RegExp(`^[${LETTERS}]{${CODE_LENGTH}}$`);
+export const isCode = code => typeof code === 'string' && CODE.test(code);
+export const playerOf = request => /(?:^|;\s*)kursi=([0-9a-f-]{36})(?:;|$)/.exec(request.headers.get('cookie') ?? '')?.[1];
 
-// Yang lagi nunggu nanya tiap dua detik. Pertanyaan yang barengan cukup sekali baca Redis
+export const spotOf = code => `meja:${code}`;
+// Ngabarin yang nonton kalo isi mejanya berubah
+export const stir = code => ['PUBLISH', spotOf(code), 'stir'];
+
+// Pertanyaan yang barengan cukup sekali baca Redis
 const FRESH_MS = 1000, recent = new Map();
 export const forget = code => recent.delete(code);
 export async function readTable(code, reuse = false) {
@@ -25,7 +33,7 @@ function layOut(code, flat) {
   for (let i = 0; i < flat.length; i += 2) kept.set(flat[i], flat[i + 1]);
   const named = start => [...kept.keys()].filter(key => key.startsWith(start)).map(key => key.slice(start.length));
   const games = named('soal:').map(Number), game = Math.max(0, ...games);
-  // Mode giliran nyatet keadaan utuh tiap gilirannya ganti, jadi yang nomornya paling gede yang berlaku
+  // Room nyatet keadaan utuh tiap gilirannya ganti, jadi yang nomornya paling gede yang berlaku
   const turns = named(`giliran:${game}:`).map(Number), turn = turns.length ? JSON.parse(kept.get(`giliran:${game}:${Math.max(...turns)}`)) : null;
   const sale = (round, player) => kept.has(`jual:${game}:${round}:${player}`) ? JSON.parse(kept.get(`jual:${game}:${round}:${player}`)) : null;
   // Catatan yang cuma berlaku buat satu soal, jadi yang dari soal lama diabaikan
@@ -36,20 +44,18 @@ function layOut(code, flat) {
   const rulesIn = spot => ({ ...USUAL, ...JSON.parse(kept.get(spot) ?? '{}') });
   const table = {
     code, game, sale, turn, kind: kept.get('jenis'),
-    typing: (round, player) => noteOf('ketik', round, player)?.typed ?? '', wrong: (round, player) => noteOf('salah', round, player)?.said ?? [],
+    wrong: (round, player) => noteOf('salah', round, player)?.said ?? [],
     // plan: aturan buat game berikutnya. rules: aturan game yang lagi jalan, ga ikut berubah
     plan: rulesIn('aturan'), rules: rulesIn(`main:${game}`),
     held: turn ? noteOf('tahan', turn.at, turn.holder) : null, bout: number => JSON.parse(kept.get(`babak:${game}:${number}`) ?? '{"said":[],"caught":[]}'),
     ids: game ? JSON.parse(kept.get(`soal:${game}`)) : [],
     used: games.flatMap(number => JSON.parse(kept.get(`soal:${number}`))),
-    old: [`main:${game}`, ...['jual', 'giliran', 'babak'].flatMap(kind => named(`${kind}:${game}:`).map(key => `${kind}:${game}:${key}`))],
+    old: [`main:${game}`, ...['giliran', 'babak'].flatMap(kind => named(`${kind}:${game}:`).map(key => `${kind}:${game}:${key}`))],
     openedAt: (round, player) => Number(kept.get(`buka:${round}:${player}`) ?? 0),
-    startsAt: round => Number(kept.get(`mulai:${game}:${round}`) ?? 0),
     seats: named('nama:').map(player => ({ player, ...JSON.parse(kept.get(`nama:${player}`)) })).sort((a, b) => a.at - b.at || (a.player < b.player ? -1 : 1)),
   };
   // Yang udah keluar tetep keliatan kalo sempet ikut main
-  table.seats = table.seats.filter(seat => !seat.gone || turn && Object.hasOwn(turn.lives, seat.player) || table.ids.some((_, round) => sale(round, seat.player)));
-  table.round = turn ? turn.at : table.ids.findLastIndex((_, round) => table.startsAt(round));
+  table.seats = table.seats.filter(seat => !seat.gone || turn && Object.hasOwn(turn.lives, seat.player));
   return table;
 }
 

@@ -157,7 +157,6 @@ function show(screen) {
   cancelAnimationFrame(counter);
   clearTimeout(tallying);
   for (const id of ['start', 'lobby', 'play', 'result', 'end']) $(id).hidden = id !== screen;
-  setMine(false);
   $('stage').className = `${screen}${table ? ' party' : ''}${isStaged ? ' room' : ''}${game.blitz ? ' blitz' : ''}`;
   $('scene').hidden = !isStaged;
   if ($('scene').hidden) calmDown();
@@ -165,21 +164,21 @@ function show(screen) {
   moveArt('stage');
   $('brand').parentElement.hidden = screen === 'start';
   resetBrand();
-  $('frames').hidden = game.blitz || inTurns() || screen !== 'play' && screen !== 'result';
+  $('frames').hidden = game.blitz || isRoom() || screen !== 'play' && screen !== 'result';
   clearInterval(parade);
   scrollTo(0, 0);
   paintScore();
 }
 
-const isRoom = () => table?.kind === 'room', inTurns = () => isRoom() && table.view.game > 0 && table.view.rules.way === 'turns';
-const wholeNow = () => game.blitz ? BLITZ_SECONDS : inTurns() ? table.view.whole / 1000 : isRoom() ? table.view.rules.seconds : SECONDS, roundsNow = () => isRoom() ? table.view.rules.rounds : ROUNDS;
+const isRoom = () => table?.kind === 'room';
+const wholeNow = () => game.blitz ? BLITZ_SECONDS : isRoom() ? table.view.whole / 1000 : SECONDS;
 const titleNow = () => game.blitz ? 'Blitz' : game.day ? `Daily ${game.day}` : !table ? CATS[game.cat].name : table.kind === 'room' ? `Room ${table.code}` : 'Challenge';
 function paintScore() {
   const { screen } = game;
   $('status').className = game.blitz ? 'tally' : '';
   $('status').innerHTML = screen === 'lobby' ? '' : isRoom() ? titleNow() : `${titleNow()}, <b>${totalOf(game.sales)}</b> points`;
-  $('frames').style.setProperty('--all', roundsNow());
-  $('frames').innerHTML = Array.from({ length: roundsNow() }, (_, i) => {
+  $('frames').style.setProperty('--all', ROUNDS);
+  $('frames').innerHTML = Array.from({ length: ROUNDS }, (_, i) => {
     const sale = game.sales[i];
     if (!sale) return `<div class="wait"><span>${i + 1}</span></div>`;
     return `<div class="${screen === 'result' && i === game.sales.length - 1 ? 'new' : ''}">${shape(outcomeOf(sale))}<span>${sale.price}</span></div>`;
@@ -412,7 +411,7 @@ function openRound() {
   picture = '';
   $('guess').focus({ preventScroll: true });
   // Servernya nyiapin jawaban soal ini dari sekarang, sekalian nyatet kapan soal Daily-nya dibuka
-  opening = isRoom() ? Promise.resolve() : ask(...askedNow());
+  opening = ask(...askedNow());
   opening.catch(failed => console.warn('Question not opened', failed));
   deadline = performance.now() + game.left * 1000;
   refund = REFUND_MS;
@@ -422,10 +421,9 @@ function openRound() {
   runChase();
 }
 
-// Menjelang abis, gambar soalnya jadi hutan, terus squatch-nya sendiri yang nongol. Waktu di room bisa pendek, jadi ambangnya ikut
+// Menjelang abis, gambar soalnya jadi hutan, terus squatch-nya sendiri yang nongol
 const NEAR = 10, CLOSE = 5;
-const nearNow = () => Math.min(NEAR, Math.round(wholeNow() * 0.4)), closeNow = () => Math.min(CLOSE, Math.round(wholeNow() * 0.2));
-const pictureNow = () => game.blitz ? pictureOf(byId[game.ids[0]]) : game.left > nearNow() ? pictureOf(byId[game.ids[game.sales.length]]) : game.left > closeNow() ? NOTHING.img : 'squatch';
+const pictureNow = () => game.blitz ? pictureOf(byId[game.ids[0]]) : game.left > NEAR ? pictureOf(byId[game.ids[game.sales.length]]) : game.left > CLOSE ? NOTHING.img : 'squatch';
 let picture = '';
 function stalk() {
   const shown = picture;
@@ -452,7 +450,6 @@ function runChase() {
 // Kegendong: squatch-nya balik badan sambil orangnya naik ke pundak, terus dua-duanya jalan keluar
 const CARRY_MS = 1700, LIFTED = 0.28, STROLL = 'cubic-bezier(.45,0,.75,1)';
 async function carryOff() {
-  if (isRoom()) return snatch(table.view.seats.findIndex(seat => seat.you));
   if (Calm.matches || game.blitz) return;
   const away = $('time').offsetWidth, once = { duration: CARRY_MS, fill: 'forwards' };
   $('time').classList.add('caught');
@@ -470,10 +467,10 @@ const markLate = isLate => { for (const id of ['time', 'scene']) $(id).classList
 function tick() {
   game.left = Math.max(0, (deadline - performance.now()) / 1000);
   if (Calm.matches) placeChase();
-  markLate(game.left <= closeNow());
+  markLate(game.left <= CLOSE);
   $('seconds').textContent = Math.ceil(game.left);
-  if (!isRoom()) stalk();
-  const warning = game.left > nearNow() ? '' : `${game.left > closeNow() ? nearNow() : closeNow()} seconds left`;
+  stalk();
+  const warning = game.left > NEAR ? '' : `${game.left > CLOSE ? NEAR : CLOSE} seconds left`;
   if ($('warn').textContent !== warning) $('warn').textContent = warning;
   if (game.left > 0) return;
   if (game.blitz) return closeBlitz();
@@ -496,7 +493,7 @@ const pause = ms => new Promise(done => setTimeout(done, ms));
 let swing = null;
 const angleNow = () => parseFloat(getComputedStyle($('needle')).rotate);
 function openDial() {
-  if (Calm.matches || isRoom()) return;
+  if (Calm.matches) return;
   Dots.clear();
   $('dial').hidden = false;
   swing = $('needle').animate([{ rotate: `${REST}deg`, easing: 'ease-in-out' }, { rotate: `${-REST}deg`, easing: 'ease-in-out' }], { duration: SWING_MS, iterations: Infinity, direction: 'alternate' });
@@ -669,7 +666,6 @@ function sell(sale, roast) {
   game.left = wholeNow();
   showResult();
   tease(game.sales[game.sales.length - 1], roast);
-  if (isRoom()) look();
 }
 
 // Ledekannya ditulis barengan sama penilaian. Kalo AI-nya kelamaan atau ga mau, pake yang udah disiapin
@@ -705,15 +701,11 @@ function showResult() {
   $('fixed').textContent = [sale.said !== sale.name && !byId[sale.id].loose && `Also known as ${sale.name}.`, sale.price && plainText(sale.typed) !== plainText(sale.said) && `You typed "${sale.typed}".`].filter(Boolean).join(' ');
   $('beast').textContent = beast.name;
   $('price').className = 'show';
-  $('rows').innerHTML = '';
   $('next').textContent = game.sales.length === ROUNDS ? 'See the total' : 'Next question';
-  $('next').hidden = isRoom();
-  $('round').hidden = !$('next').hidden;
   countUp(sale.price);
   Dots.show(beast.img);
   $('art').classList.toggle('rays', rare);
-  if (isRoom()) paintWait(table.view);
-  else wake($('next'));
+  wake($('next'));
 }
 
 function finish() {
@@ -743,7 +735,7 @@ function blitzList({ ids, sales, missed, more }) {
 const blitzHeadline = ({ sales }) => sales.length ? `${sales.length} ${sales.length === 1 ? 'answer' : 'answers'}, ${totalOf(sales)} points.` : 'Not one answer. Just trees.';
 
 function showEnd() {
-  const total = totalOf(game.sales), average = total / (game.blitz ? game.sales.length : roundsNow());
+  const total = totalOf(game.sales), average = total / (game.blitz ? game.sales.length : ROUNDS);
   const rung = PRICES.reduce((near, price, i) => Math.abs(price - average) < Math.abs(PRICES[near] - average) ? i : near, 0);
   const beast = total ? BEASTS[rung] : NOTHING;
   show('end');
@@ -757,7 +749,7 @@ function showEnd() {
   $('ranks').innerHTML = '';
   if (table) paintRanks(table.view);
   $('copied').textContent = '';
-  $('catalogue').innerHTML = game.blitz ? blitzList(game) : inTurns() ? turnsList(game.bouts) : game.sales.map((sale, i) =>
+  $('catalogue').innerHTML = game.blitz ? blitzList(game) : isRoom() ? turnsList(game.bouts) : game.sales.map((sale, i) =>
     `<li style="animation-delay:${i * 70}ms"><details><summary>${shape(outcomeOf(sale))}<b>${safe(sale.said || sale.name)}</b><b>${sale.price}</b><span>${safe(byId[sale.id].q)}</span></summary><div>${listAnswers(sale, table ? rowsFor(table.view, i) : null)}</div></details></li>`).join('');
   $('total').focus({ preventScroll: true });
   document.fonts.load('100px Limelight').then(() => {
@@ -768,8 +760,8 @@ function showEnd() {
 }
 
 // Main bareng. Server yang megang keadaan mejanya, browser cuma nanya terus nampilin.
-// table: { code, kind, view, movedAt, asleep, back }, null kalo lagi main sendiri
-const LIVE_MS = 1500, TURN_MS = 1000, POLL_MS = 2000, SLEEPY_POLL_MS = 6000, LULL_MS = 120000, REVEAL_MS = 10000, SEEN_SENT = 100, HOST_MS = 60000;
+// table: null kalo lagi main sendiri. wire: sambungan yang lagi kebuka, live: udah ada kabar lewat situ
+const TURN_MS = 1000, POLL_MS = 2000, SLEEPY_POLL_MS = 6000, LULL_MS = 120000, SEEN_SENT = 100, HOST_MS = 60000;
 let table = null, door = 'room', poll = 0, pacer = 0, looks = 0;
 
 const invited = () => new URLSearchParams(location.search).get('join')?.toUpperCase();
@@ -785,7 +777,9 @@ function leaveTable() {
   if (invited()) setAddress(location.pathname);
   if (!table) return;
   clearTimeout(poll);
+  clearTimeout(table.arrival);
   clearInterval(pacer);
+  table.wire?.abort();
   if (table.kind === 'room' && me(table.view)) askTable({ do: 'leave' }).catch(failed => console.warn('Still in the room', failed));
   table = null;
 }
@@ -832,7 +826,7 @@ function showDoor(next = 'room', notice = '') {
   $('terms').textContent = terms();
   $('sign').hidden = isInside;
   $('knock').hidden = door !== 'room';
-  $('rules').hidden = $('facts').hidden = $('begin').hidden = true;
+  $('picks').hidden = $('facts').hidden = $('begin').hidden = true;
   $('invite').hidden = !isInside;
   $('invite').className = door === 'sent' ? '' : 'plain';
   $('invite').textContent = shareWord();
@@ -875,7 +869,8 @@ async function request(move) {
   return view && !refusal ? view : null;
 }
 function setTable(view) {
-  table = { code: view.code, kind: view.kind, view, movedAt: performance.now(), asleep: false, back: 0 };
+  table?.wire?.abort();
+  table = { code: view.code, kind: view.kind, view, movedAt: performance.now(), asleep: false, back: 0, wire: null, live: false, retryAt: 0, arrival: 0, told: '' };
   setAddress(`?join=${view.code}`);
 }
 async function takeSeat(move) {
@@ -913,14 +908,11 @@ function afterTable() {
   follow(table.view);
 }
 
-const lookIn = ms => { clearTimeout(poll); poll = setTimeout(look, ms); };
-// Selagi main, ketikannya numpang di pertanyaan yang sama. Kalo ga berubah ya ga dikirim, biar irit
-function lookMove() {
-  const typed = $('guess').value.trim(), round = inTurns() ? game.round : game.sales.length, spot = `${game.number} ${round} ${typed}`;
-  if (game.screen !== 'play' || checking || inTurns() && !isMine(table.view) || table.told === spot) return { do: 'look' };
-  table.told = spot;
-  return { do: 'type', typed, game: game.number, round };
-}
+// Pas sambungannya nyala, kabarnya dateng sendiri jadi ga usah nanya
+const lookIn = ms => {
+  clearTimeout(poll);
+  if (!table.live) poll = setTimeout(look, ms);
+};
 async function look() {
   const here = table, turn = ++looks;
   clearTimeout(poll);
@@ -929,71 +921,105 @@ async function look() {
   if (table.asleep) return;
   let view;
   try {
-    view = await askTable(lookMove());
+    view = await askTable({ do: 'look' });
   } catch (failed) {
     console.warn('Table not reached', failed);
   }
   if (table !== here || turn !== looks) return;
   if (!view) return lookIn(POLL_MS);
+  receive(view);
+}
+function receive(view) {
   if (!view.lost) return follow(view);
   table = null;
   setAddress(location.pathname);
   showDoor('room', 'That room has closed. Open a new one.');
 }
 
+// Selama di room sambungannya dibiarin kebuka, server ngirim keadaan baru begitu ada yang berubah.
+// Kalo putus, layarnya balik nanya sendiri sambil nyoba nyambung lagi
+const QUIET_MS = 20000, RETRY_MS = 10000;
+const isLull = () => game.screen !== 'play' && performance.now() - table.movedAt > LULL_MS;
+async function tune() {
+  const here = table;
+  if (here.wire || performance.now() < here.retryAt) return;
+  const wire = here.wire = new AbortController();
+  let alarm = setTimeout(() => wire.abort(), QUIET_MS);
+  try {
+    const reply = await fetch('/api/watch', { method: 'POST', body: JSON.stringify({ code: here.code }), signal: wire.signal });
+    if (!reply.ok) throw new Error(`watch ${reply.status}`);
+    for await (const news of linesOf(reply.body)) {
+      if (table !== here || wire.signal.aborted) break;
+      clearTimeout(alarm);
+      alarm = setTimeout(() => wire.abort(), QUIET_MS);
+      if (!here.live) clearTimeout(poll);
+      here.live = true;
+      // Pertanyaan yang masih di jalan udah basi
+      looks++;
+      receive(JSON.parse(news));
+    }
+  } catch (failed) {
+    if (!wire.signal.aborted) {
+      console.warn('Line dropped', failed);
+      here.retryAt = performance.now() + RETRY_MS;
+    }
+  }
+  clearTimeout(alarm);
+  wire.abort();
+  here.wire = null;
+  here.live = false;
+  if (table === here) look();
+}
+
+// Ketikan dikirim satu-satu: yang berikutnya nunggu yang sebelumnya nyampe, jadi ga numpuk dan ga kebalik urutannya
+const TELL_MS = 120;
+let telling = false;
+const isTyping = () => isRoom() && game.screen === 'play' && !checking && isMine(table.view);
+async function tellTyping() {
+  if (telling) return;
+  telling = true;
+  for (let typed = $('guess').value.trim(); isTyping() && table.told !== `${game.round} ${typed}`; typed = $('guess').value.trim()) {
+    table.told = `${game.round} ${typed}`;
+    await askTable({ do: 'type', typed, game: game.number, round: game.round }).catch(failed => console.warn('Typing not sent', failed));
+    await pause(TELL_MS);
+  }
+  telling = false;
+}
+
 // Nyamain layar sama keadaan di server. Aman dipanggil berkali-kali buat keadaan yang sama
 function follow(view) {
   // Kabar yang telat dateng jangan ngebalikin giliran
   if (table.view.game === view.game && view.round < table.view.round) return lookIn(TURN_MS);
-  const scene = ({ game, over, seats }) => JSON.stringify([game, over, seats.map(seat => [seat.name, seat.gone])]);
+  const scene = ({ game, over, plan, seats }) => JSON.stringify([game, over, plan, seats.map(seat => [seat.name, seat.gone])]);
   if (scene(view) !== scene(table.view)) table.movedAt = performance.now();
   table.view = view;
   if (!me(view)) return showDoor('guest');
   if (game.table !== view.code || game.number !== view.game) game = { screen: game.screen, cat: view.cat, table: view.code, number: view.game, ids: [], sales: [], left: SECONDS };
-  // Jawabannya lagi dinilai, jadi hasilnya jangan keduluan masuk dari sini
-  if (isRoom() && !inTurns() && game.screen === 'play' && checking) {
-    paintScene(view);
-    return lookIn(LIVE_MS);
-  }
   // Servernya belum ngeliat jawaban yang barusan
   if (view.kind === 'dare' && view.mine.length < game.sales.length) return lookIn(POLL_MS);
   game.ids = view.ids;
   view.mine.forEach((sale, i) => { game.sales[i] = Object.assign(game.sales[i] ?? {}, { id: view.ids[i] }, sale); });
-  if (view.kind === 'dare') return view.over ? arrive() : resume(view);
-  followRoom(view);
+  if (isRoom()) return followRoom(view);
+  if (view.over) return arrive();
+  game.left = Math.max(0, wholeNow() - view.openFor / 1000);
+  openRound();
 }
 function followRoom(view) {
-  const rest = performance.now() - table.movedAt > LULL_MS ? SLEEPY_POLL_MS : POLL_MS;
+  const rest = isLull() ? SLEEPY_POLL_MS : POLL_MS;
+  if (isLull()) table.wire?.abort();
+  else tune();
   if (!view.game || view.over && table.back === view.game || view.round === 0 && view.startsIn) {
     paintLobby(view);
     return lookIn(view.startsIn || rest);
   }
-  if (inTurns()) return followTurns(view, rest);
-  if (view.over) {
-    // Jawaban soal terakhir dikasih liat dulu, baru klasemennya
-    if (game.screen === 'result') {
-      paintWait(view);
-      clearTimeout(poll);
-      poll = setTimeout(arrive, REVEAL_MS);
-      return;
-    }
-    if (game.screen === 'end') paintRanks(view);
-    else arrive();
+  if (game.screen === 'end') {
+    paintRanks(view);
     return lookIn(rest);
   }
-  if (game.sales.length <= view.round && !view.startsIn) {
-    if (game.screen !== 'play') resume(view);
-    paintScene(view);
-    return lookIn(LIVE_MS);
-  }
-  if (game.screen === 'result') paintWait(view);
-  else showResult();
-  lookIn(view.startsIn || LIVE_MS);
-}
-function resume(view) {
-  clearInterval(pacer);
-  game.left = Math.max(0, wholeNow() - view.openFor / 1000);
-  openRound();
+  if (game.screen !== 'play') openTurns(view);
+  paintTurn(view);
+  if (!view.over) return lookIn(view.startsIn || TURN_MS);
+  table.arrival ||= setTimeout(arrive, FINALE_MS);
 }
 
 function paintLobby(view) {
@@ -1008,8 +1034,8 @@ function paintLobby(view) {
   }
   const cast = here.map(seat => actor(seat, view.seats.indexOf(seat), { foot: seat.host ? 'Host' : '' }));
   // Tempat kosong buat yang belum dateng
-  setCast(here.length > 1 ? cast : [...cast, { key: 'empty', look: 'empty', html: `${shape(personOf(''))}<b>Your friend</b><span></span>` }]);
-  $('rules').hidden = $('begin').hidden = !canStart || view.startsIn > 0;
+  setCast(here.length > 1 ? cast : [...cast, { key: 'empty', look: 'empty', html: `${shape(personOf(''))}<b>Your friend</b><span class="foot"></span>` }]);
+  $('picks').hidden = $('begin').hidden = !canStart || view.startsIn > 0;
   if (canStart) paintRules();
   $('facts').hidden = canStart;
   $('facts').innerHTML = factsLine(planNow());
@@ -1022,13 +1048,8 @@ function paintLobby(view) {
   table.line = line;
 }
 
-function rowsFor(view, round) {
-  const rows = [...view.rounds[round] ?? []].sort(byPrice);
-  return rows.map(({ seat, name, said, price, clash, taken }) => {
-    const twins = rows.filter(other => clash && other.seat !== seat && other.name.toLowerCase() === name.toLowerCase()).map(other => nameOf(view.seats[other.seat]));
-    return { key: seat, look: `open${view.seats[seat].you ? ' you' : ''}${clash ? ' clash' : ''}`, html: `${shape(taken ? TAKEN : personOf(view.seats[seat].hunter))}<b>${safe(view.seats[seat].name)}</b><em>${price}</em><span>${safe(clash ? `${name}, same as ${listed(twins)}` : taken ? 'Taken by the Squatch' : said)}</span>` };
-  });
-}
+const rowsFor = (view, round) => [...view.rounds[round] ?? []].sort(byPrice).map(({ seat, said, price, taken }) => (
+  { look: view.seats[seat].you ? 'you' : '', html: `${shape(taken ? TAKEN : personOf(view.seats[seat].hunter))}<b>${safe(view.seats[seat].name)}</b><em>${price}</em><span>${safe(taken ? 'Taken by the Squatch' : said)}</span>` }));
 // Kabarnya dateng tiap LIVE_MS, jadi hurufnya dikeluarin satu-satu biar keliatan lagi diketik
 const LETTER_MS = 90, HIDDEN_LETTER = '\u2022', MOST_HIDDEN = 12, ghosts = new Map();
 let haunting = 0;
@@ -1058,6 +1079,7 @@ const CROWD = 4;
 function setCast(actors) {
   setRows($('cast'), actors);
   $('scene').classList.toggle('crowd', actors.length > CROWD);
+  $('ring').style.setProperty('--all', actors.length);
   [...$('cast').children].forEach((row, i) => row.style.setProperty('--at', (i + 0.5) / actors.length));
 }
 const thinking = ({ wrong = [] }, key) => `${wrong.length ? `<s>${safe(wrong.at(-1))}</s> ` : ''}<u data-ghost="${key}"></u><span class="busy">${BUSY_DOTS}</span>`;
@@ -1122,29 +1144,7 @@ async function snatch(key) {
   moves.forEach(move => move.cancel());
 }
 
-// Mode barengan. Tiap orang ngeliat squatch-nya di belakang dia sendiri, abis ngejawab baru pindah ke yang belum
-function paintScene(view) {
-  const mine = game.screen === 'result' && game.sales[game.sales.length - 1];
-  const crowd = view.seats.map((seat, key) => ({ seat, key, isIn: seat.done || seat.you && Boolean(mine), isTaken: seat.taken || seat.you && mine?.taken })).filter(({ seat, isIn }) => isIn || !seat.gone);
-  setCast(crowd.map(({ seat, key, isIn, isTaken }) => actor(seat, key, {
-    look: isTaken ? 'away' : isIn ? 'in' : 'wait', say: isTaken || seat.you && !isIn ? '' : isIn ? 'Done' : thinking(seat, key), foot: isTaken ? 'Taken' : seat.total,
-  })));
-  hearGhosts(view);
-  const slow = crowd.filter(({ isIn }) => !isIn), next = slow.find(({ seat }) => seat.you) ?? slow[0];
-  if (next) prowl(next.key);
-  else if (prey !== null) calmDown();
-  const line = game.screen === 'play' && crowd.length > 1 && slow.every(({ seat }) => seat.you) ? 'Everyone else is in. It is coming for you.' : '';
-  if ($('lone').textContent !== line) $('lone').textContent = line;
-}
-// Hadiahnya muncul di atas kepala masing-masing
-function paintPrizes(view) {
-  const sold = new Map(view.rounds[game.sales.length - 1].map(row => [row.seat, row]));
-  setCast(view.seats.map((seat, key) => ({ seat, key, row: sold.get(key) })).filter(({ seat, row }) => row || !seat.gone).map(({ seat, key, row }) => actor(seat, key, {
-    look: row?.taken ? 'away' : row?.price ? 'prize' : '', foot: row?.taken ? 'Taken' : seat.total, say: row?.price ? `${shape(beastOf(row.price))}<em>${row.price}</em>` : row?.clash ? 'Clash' : '',
-  })));
-}
-
-// Mode giliran. Semuanya di layar main yang sama, yang ganti cuma siapa yang dapet giliran
+// Permainannya di room. Semuanya di layar main yang sama, yang ganti cuma siapa yang dapet giliran
 const isMine = view => !view.over && !view.startsIn && Boolean(view.seats[view.holder]?.you);
 const caughtNow = ({ last, startsIn, over }) => last.kind === 'caught' && (startsIn > 0 || over);
 function nextUp({ seats, holder }) {
@@ -1152,17 +1152,6 @@ function nextUp({ seats, holder }) {
   return order.find(seat => seat.lives && !seat.gone);
 }
 let isSnatching = false;
-function followTurns(view, rest) {
-  if (game.screen === 'end') {
-    paintRanks(view);
-    return lookIn(rest);
-  }
-  if (game.screen !== 'play') openTurns(view);
-  paintTurn(view);
-  if (!view.over) return lookIn(view.startsIn || TURN_MS);
-  clearTimeout(poll);
-  poll = setTimeout(arrive, FINALE_MS);
-}
 const FINALE_MS = 4500;
 function openTurns(view) {
   show('play');
@@ -1172,6 +1161,7 @@ function openTurns(view) {
   $('skip').hidden = true;
   game.round = view.round;
   game.moment = game.asked = '';
+  table.arrival = 0;
   clearInterval(ticker);
   ticker = setInterval(tickTurn, 100);
 }
@@ -1193,6 +1183,8 @@ async function showCatch(view) {
   clearInterval(pacer);
   $('time').hidden = true;
   $('hint').textContent = $('burn').textContent = $('lone').textContent = $('note').textContent = '';
+  // Tingginya dikunci, biar panggungnya ga geser pas tulisannya jadi lebih pendek
+  $('question').style.minHeight = `${$('question').offsetHeight}px`;
   bigLine(`The Squatch took ${nameOf(one)}`);
   $('note').textContent = last.left ? `${last.left} ${last.left === 1 ? 'life' : 'lives'} left.` : one.you ? 'That was your last life.' : `${one.name} is out.`;
   game.asked = '';
@@ -1215,6 +1207,7 @@ function playMoment(view) {
   const [id] = view.ids;
   if (id !== game.asked) {
     game.asked = id;
+    $('question').style.minHeight = '';
     writeQuestion(byId[id]);
     saved.seen = [...saved.seen.filter(one => one !== id), id];
     save();
@@ -1229,9 +1222,11 @@ function playMoment(view) {
   prowl(holder);
   runChase();
   if (held || checking) for (const move of [...chase, ...looming]) move.pause();
-  if (mine && !checking) $('guess').focus({ preventScroll: true });
+  if (!mine || checking) return;
+  $('guess').focus({ preventScroll: true });
+  if ($('guess').value) tellTyping();
 }
-const setMine = isMineNow => $('lone').classList.toggle('mine', isMineNow);
+const setMine = isMineNow => $('stage').classList.toggle('mine', isMineNow);
 // Kotaknya tetep kebuka pas bukan giliran sendiri, jadi bisa siap-siap ngetik dan keyboard HP-nya ga naik turun
 function shutBid(isShut) {
   $('bid').hidden = !me(table.view).lives;
@@ -1254,14 +1249,14 @@ function tickTurn() {
   const { view } = table;
   if (view.startsIn || view.over || isSnatching) return;
   if (!checking && !view.held) game.left = Math.max(0, (deadline - performance.now()) / 1000);
-  markLate(view.risky === null ? game.left <= closeNow() : view.whole / 1000 - game.left >= view.risky / 1000);
+  markLate(view.risky === null ? game.left <= Math.min(CLOSE, view.whole / 5000) : view.whole / 1000 - game.left >= view.risky / 1000);
   $('seconds').textContent = Math.ceil(game.left);
   const typed = $('guess').value.trim();
   if (!game.left && view.risky === null && isMine(view) && typed && !checking && game.tried !== typed) sayTurn(typed);
 }
 async function sayTurn(typed) {
   if (!isMine(table.view)) return;
-  const round = game, turn = ++guesses;
+  const round = game, turn = ++guesses, spot = game.round;
   checking = true;
   game.tried = typed;
   for (const move of [...chase, ...looming]) move.pause();
@@ -1285,30 +1280,24 @@ async function sayTurn(typed) {
     $('bid').classList.remove('shake');
     requestAnimationFrame(() => $('bid').classList.add('shake'));
   }
-  look();
+  // Kalo bener tapi kabar pindahnya belum dateng, tunggu itu aja biar kotaknya ga kebuka lagi sekejap
+  if (!table.live) look();
+  else if (!verdict.sale || table.view.round !== spot) follow(table.view);
 }
 
-// Aturan yang bisa dipilih host. for: dipake di mode yang mana
-const seconds = pick => `${pick} seconds`;
+// Aturan yang bisa dipilih host
 const CHOICES = {
   cat: { label: 'Category', say: id => CATS[id].name },
-  seconds: { label: 'Time to answer', for: 'together', say: seconds },
-  rounds: { label: 'Questions', for: 'together', say: String },
-  twins: { label: 'Same answer twice', for: 'together', say: pick => pick === 'bust' ? 'Nobody scores' : 'Both score' },
-  fuse: { label: 'Time to answer', for: 'turns', say: pick => pick ? seconds(pick) : 'Nobody knows' },
-  lives: { label: 'Lives', for: 'turns', say: String },
-  misses: { label: 'New question after', for: 'turns', say: pick => `${pick} ${pick === 1 ? 'catch' : 'catches'}` },
-  rare: { label: 'A Squatch answer', for: 'turns', say: pick => pick === 'life' ? 'Wins a life back' : 'Wins nothing' },
+  fuse: { label: 'Time to answer', say: pick => pick ? `${pick} seconds` : 'Nobody knows' },
+  lives: { label: 'Lives each', say: String },
+  misses: { label: 'New question after', say: pick => `${pick} ${pick === 1 ? 'catch' : 'catches'}` },
+  rare: { label: 'A Squatch answer', say: pick => pick === 'life' ? 'Wins a life back' : 'Wins nothing' },
 };
 // Yang ngatur liat pilihannya sendiri langsung, yang lain nunggu kabar dari server
 const planNow = () => table.plan ?? table.view.plan;
-function rulesLine({ way, twins, fuse, misses }) {
-  if (way === 'together') return `Everyone answers at the same time. ${twins === 'bust' ? 'If two of you say the same thing, neither gets the points.' : 'Saying the same thing is fine.'}`;
-  return `Take turns on one question. A new answer sends the Squatch to the next player. ${fuse ? 'Run out of time and it takes you' : 'Nobody knows when it will pounce'}${misses === 1 ? '' : ', and the next player inherits your question'}.`;
-}
+const rulesLine = ({ fuse, misses }) => `One question, taking turns. ${fuse ? `You get ${fuse} seconds` : 'Nobody knows when it will pounce'}. ${misses === 1 ? 'Get caught and you lose a life.' : 'Get caught and the next player inherits it.'}`;
 // Buat yang ga bisa ngatur, pilihannya ditulis aja
-const choicesFor = ({ way }) => Object.entries(CHOICES).filter(([, one]) => !one.for || one.for === way);
-const factsLine = plan => choicesFor(plan).map(([name, { label, say }]) => `<span>${label}</span> <b>${say(plan[name])}</b>`).join('<br>');
+const factsLine = plan => Object.entries(CHOICES).map(([name, { label, say }]) => `<span>${label} <b>${say(plan[name])}</b></span>`).join('');
 function setRule(name, pick) {
   table.plan = { ...planNow(), [name]: pick };
   paintRules();
@@ -1316,58 +1305,14 @@ function setRule(name, pick) {
   askTable({ do: 'plan', rules: table.plan }).catch(failed => console.warn('Rules not shown to the others', failed));
 }
 function paintRules() {
-  const plan = planNow(), shown = `${plan.way} ${Object.values(plan).join(' ')}`;
+  const plan = planNow(), shown = Object.values(plan).join(' ');
   if ($('picks').shown === shown && $('picks').innerHTML) return;
   $('picks').shown = shown;
-  for (const button of $('rules').querySelectorAll('[data-way]')) button.setAttribute('aria-pressed', button.dataset.way === plan.way);
   const held = document.activeElement.name;
-  $('picks').innerHTML = choicesFor(plan).map(([name, { label, say }]) =>
+  $('picks').innerHTML = Object.entries(CHOICES).map(([name, { label, say }]) =>
     `<label>${label}<select name="${name}">${RULES[name].picks.map(pick => `<option value="${pick}"${pick === plan[name] ? ' selected' : ''}>${say(pick)}</option>`).join('')}</select></label>`).join('');
   if (held) $('picks').querySelector(`[name="${held}"]`)?.focus({ preventScroll: true });
 }
-// Di bawah hasil sendiri: siapa yang masih mikir, terus jawaban semua orang
-function paintWait(view) {
-  const closed = view.over || view.startsIn > 0;
-  clearInterval(pacer);
-  setRows($('rows'), closed ? rowsFor(view, game.sales.length - 1) : []);
-  if (!closed) {
-    paintScene(view);
-    const slow = view.seats.filter(seat => !seat.you && !seat.gone && !seat.done).map(seat => seat.name);
-    const whole = wholeNow() * 1000, left = whole - view.openFor;
-    $('fuse').hidden = !slow.length;
-    if (!slow.length) $('pace').textContent = 'Counting the answers';
-    else if (left > 0) {
-      burnFuse(left, whole);
-      if (prey !== null) loom(left / whole, left);
-      pace(left, 'pace', `Waiting for ${listed(slow)}. Squatch in`, 0);
-    } else $('pace').textContent = `Waiting for ${listed(slow)}. The Squatch is right behind.`;
-    return;
-  }
-  calmDown();
-  paintPrizes(view);
-  paintScore();
-  if (game.sales[game.sales.length - 1].clash) {
-    cancelAnimationFrame(counter);
-    $('price').textContent = 'Clash. No points.';
-    $('price').className = 'show bust';
-  }
-  const rest = view.over ? REVEAL_MS : view.startsIn;
-  $('fuse').hidden = false;
-  burnFuse(rest, REVEAL_MS);
-  pace(rest, 'pace', view.over ? 'Final scores in' : 'Next question in');
-  // Di HP jawabannya sering di bawah layar, padahal waktunya cuma sebentar
-  $('round').scrollIntoView({ block: 'nearest', behavior: Calm.matches ? 'auto' : 'smooth' });
-}
-
-// Lampunya padam satu-satu sampe soal berikutnya
-let fuse = null;
-function burnFuse(ms, whole) {
-  fuse?.cancel();
-  if (Calm.matches) return;
-  const lit = share => ({ clipPath: `inset(0 ${100 - share * 100}% 0 0)` });
-  fuse = $('fuse').firstElementChild.animate([lit(Math.min(1, ms / whole)), lit(0)], { duration: ms, fill: 'forwards' });
-}
-
 async function arrive() {
   const round = game;
   clearInterval(pacer);
@@ -1376,7 +1321,7 @@ async function arrive() {
     return {};
   });
   if (game !== round || !table) return;
-  if (inTurns()) game.bouts = table.view.bouts.map((bout, i) => ({ ...bout, ...reviews[i] }));
+  if (isRoom()) game.bouts = table.view.bouts.map((bout, i) => ({ ...bout, ...reviews[i] }));
   else reviews.forEach((review, i) => Object.assign(game.sales[i], review));
   game.record = '';
   showEnd();
@@ -1390,15 +1335,9 @@ function turnsList(bouts) {
   return bouts.map(({ id, said, caught, samples = [], more }, i) => `<li style="animation-delay:${i * 70}ms"><details><summary>${shape(TAKEN)}<b>${safe(byId[id].q)}</b><b>${said.length}</b><span>${caught.length ? `Took ${safe(listed(caught.map(seat => nameOf(seats[seat]))))}` : 'Nobody was taken'}</span></summary><div>${
     said.length ? `<ol class="board">${said.map(one => `<li>${shape(beastOf(one.price))}<b>${safe(one.said)}</b><em>${one.price}</em><span>${safe(capital(nameOf(seats[one.seat])))}</span></li>`).join('')}</ol>` : ''}${samplesOf(samples)}${moreOf(more)}</div></details></li>`).join('');
 }
-function roomHeadline(view) {
-  if (inTurns()) {
-    const winner = view.seats.find(seat => seat.lives && seat.out < 0 && !seat.gone);
-    return !winner ? 'It took everyone.' : winner.you ? 'You are the last one standing.' : `${winner.name} is the last one standing.`;
-  }
-  const most = Math.max(...view.seats.map(seat => seat.total)), top = view.seats.filter(seat => seat.total === most);
-  if (!most) return 'Nobody scored. Just trees.';
-  if (top.length > 1) return `${capital(listed(top.map(nameOf)))} tie on ${most}.`;
-  return top[0].you ? `You win with ${most}.` : `${top[0].name} wins with ${most}.`;
+function roomHeadline({ seats }) {
+  const winner = seats.find(seat => seat.lives && seat.out < 0 && !seat.gone);
+  return !winner ? 'It took everyone.' : winner.you ? 'You are the last one standing.' : `${winner.name} is the last one standing.`;
 }
 function dareHeadline({ seats }) {
   const [maker] = seats, mine = me({ seats });
@@ -1412,17 +1351,19 @@ function paintRanks(view) {
   $('best').textContent = `${isDare && me(view) === view.seats[0] ? tried ? `${tried} ${tried === 1 ? 'friend' : 'friends'} took it on. ` : 'Nobody has tried it yet. ' : ''}Open a question to see what everyone said.`;
   $('again').textContent = isDare ? shareWord() : 'Back to the room';
   $('change').textContent = isDare ? 'Play unlimited' : 'Leave';
-  const isTurns = inTurns(), most = Math.max(...view.seats.map(seat => seat.total));
-  const ranked = view.seats.map((seat, key) => ({ seat, key })).filter(({ seat }) => !isTurns || seat.lives !== null).sort(isTurns ? byStanding : (a, b) => b.seat.total - a.seat.total);
-  const isFirst = seat => isTurns ? seat.out < 0 : Boolean(most) && seat.total === most, resultOf = seat => isTurns ? seat.out < 0 ? 'Still here' : `Out ${ORDINALS[seat.out]}` : seat.total ?? `On question ${seat.played + 1}`;
-  if (isRoom()) {
-    calmDown();
-    setCast(ranked.map(({ seat, key }) => actor(seat, key, { look: isFirst(seat) ? 'first' : 'lost', foot: resultOf(seat) })));
-  }
-  setRows($('ranks'), ranked.map(({ seat, key }) => ({
-    key, look: `${seat.you ? 'you' : ''}${seat.gone ? ' gone' : ''}${isFirst(seat) ? ' first' : ''}`.trim(), html: `${shape(personOf(seat.hunter))}<b>${safe(seat.name)}</b><em>${resultOf(seat)}</em>`,
+  if (!isDare) return paintPodium(view);
+  const most = Math.max(...view.seats.map(seat => seat.total)), isFirst = seat => Boolean(most) && seat.total === most;
+  setRows($('ranks'), view.seats.map((seat, key) => ({ seat, key })).sort((a, b) => b.seat.total - a.seat.total).map(({ seat, key }) => ({
+    key, look: `${seat.you ? 'you' : ''}${isFirst(seat) ? ' first' : ''}`.trim(), html: `${shape(personOf(seat.hunter))}<b>${safe(seat.name)}</b><em>${seat.total ?? `On question ${seat.played + 1}`}</em>`,
   })));
   $('end').style.setProperty('--all', view.seats.length);
+}
+// Juaranya di tengah, sisanya gantian di kanan kirinya
+function paintPodium(view) {
+  const ranked = view.seats.map((seat, key) => ({ seat, key })).filter(({ seat }) => seat.lives !== null).sort(byStanding), line = [];
+  ranked.forEach((one, i) => { if (i % 2) line.push(one); else line.unshift(one); });
+  calmDown();
+  setCast(line.map(({ seat, key }) => actor(seat, key, { look: seat.out < 0 ? 'first' : 'lost', foot: seat.out < 0 ? 'Still here' : `Out ${ORDINALS[seat.out]}` })));
 }
 
 // Bagian bawah halaman depan. Gambarnya cuma satu, dipindah ke bagian yang lagi di tengah layar.
@@ -1569,12 +1510,13 @@ $('bid').addEventListener('submit', e => {
   e.preventDefault();
   const typed = $('guess').value.trim();
   if (!typed || checking) return;
-  if (inTurns()) sayTurn(typed);
+  if (isRoom()) sayTurn(typed);
   else if (game.blitz) shout(typed);
   else settle(typed);
 });
 // Mencet Submit di HP jangan sampe nutup keyboard kalo masih bakal ngetik lagi
-$('bid').addEventListener('mousedown', e => { if ((game.blitz || inTurns()) && e.target !== $('guess')) e.preventDefault(); });
+$('guess').addEventListener('input', tellTyping);
+$('bid').addEventListener('mousedown', e => { if ((game.blitz || isRoom()) && e.target !== $('guess')) e.preventDefault(); });
 $('skip').addEventListener('click', () => {
   if (checking) return;
   if (game.blitz) startGame(game.cat, true);
@@ -1619,7 +1561,6 @@ $('knock').addEventListener('submit', e => {
   if (code) openInvite(code);
 });
 $('begin').addEventListener('click', begin);
-$('rules').addEventListener('click', e => { if (e.target.dataset.way) setRule('way', e.target.dataset.way); });
 $('picks').addEventListener('change', e => setRule(e.target.name, RULES[e.target.name].picks.find(pick => String(pick) === e.target.value)));
 $('invite').addEventListener('click', invite);
 $('dare').addEventListener('click', () => showDoor('dare'));
@@ -1639,7 +1580,7 @@ $('brand').addEventListener('click', () => {
 });
 // Halaman yang dibiarin kebuka semaleman harus nunjukin Daily yang baru
 addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) return table?.wire?.abort();
   if (game.screen === 'start') refreshDaily();
   else if (table?.asleep) look();
 });

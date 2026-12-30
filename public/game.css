@@ -75,8 +75,8 @@ button:disabled{opacity:.55;cursor:default}
 #today .plain{padding:8px 0}
 #modes{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 14px}
 #modes div{display:flex;gap:18px}
-#modes button,#rules button{min-height:36px;padding:2px 0;background:none;color:var(--ink);font:400 21px/1.2 var(--show);opacity:.72}
-#modes button[aria-pressed=true],#rules button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
+#modes button{min-height:36px;padding:2px 0;background:none;color:var(--ink);font:400 21px/1.2 var(--show);opacity:.72}
+#modes button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
 #cats button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:5px 2px;border-top:1px solid var(--hair);background:none;color:var(--ink);text-align:left}
 #cats button:last-child{border-bottom:1px solid var(--hair)}
 #cats b,#beasts b,#fields b{font:400 21px/1.2 var(--show);transition:transform .35s var(--glide)}
@@ -125,14 +125,11 @@ button:disabled{opacity:.55;cursor:default}
 /* Main bareng: daftar pemain, jawaban tiap soal, dan klasemen akhir */
 #welcome:focus{outline:0}
 #knock{margin-top:14px}
-#notice:empty,#pace:empty,.board:empty{display:none}
+#notice:empty,.board:empty{display:none}
 #notice{margin-top:14px;overflow-wrap:anywhere}
-#rules{margin-top:20px}
-#rules div[role=group]{display:flex;flex-wrap:wrap;gap:4px 28px}
-#picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px 28px;max-width:540px;margin-top:14px}
+.room #picks:not([hidden]),.room #facts:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;gap:12px clamp(20px,2.6vw,40px)}
 #picks label{display:grid;font-size:16px;line-height:1.3}
-#facts{line-height:1.7}
-#facts b{margin-left:6px;font:400 1.1em/1 var(--show)}
+#facts b{margin-left:4px;font:400 1.1em/1 var(--show)}
 select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:var(--on);color:inherit;font:400 21px/1.2 var(--show)}
 .board{list-style:none;border-bottom:1px solid var(--hair)}
 .board li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;align-items:baseline;padding:9px 2px;border-top:1px solid var(--hair)}
@@ -141,25 +138,60 @@ select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink)
 .board li>.beast{grid-row:1/3;width:34px;height:42px}
 .board li>.beast~span{grid-column:2/-1}
 #ranks li>.beast{grid-row:auto}
-#lone:empty{display:none}
 #lone{color:color-mix(in srgb,var(--late) 74%,var(--ink));font-weight:500}
-.room #lone{margin-top:14px;font-size:20px}
-.room #lone.mine{font:400 clamp(24px,2.3vw,34px)/1.2 var(--show);color:var(--late)}
+
+/* Di room layarnya jadi panggung: soal di atas, orang-orang sama squatch di tengah, kotak jawaban numpang di bawah */
+#stage.room{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:0;text-align:center}
+#stage.room.play{height:calc(var(--seen,100vh) - 118px);grid-template-rows:auto auto auto minmax(150px,1fr) auto auto auto}
+.room>section{display:contents}
+.room>section>*,.room #scene{grid-column:1}
+.room #question,.room #note,.room #time,.room #welcome,.room #terms,.room #total{position:relative;z-index:3}
+.room #question{grid-row:1;align-content:center;max-width:24em;min-height:2.24em;font-size:clamp(30px,3.5vw,50px)}
+.room #note{grid-row:2;min-height:1.5em;margin:0}
+.room #time{grid-row:3;width:min(100%,520px);margin:4px 0 0}
+.room.play>#scene{grid-row:4;height:100%}
+.room #bid,.room #lone{grid-row:5}
+.room #bid{width:min(100%,600px);margin-top:10px;transition:opacity .25s}
+.room #lone{align-self:center;z-index:3;font-size:clamp(20px,1.8vw,26px);line-height:1.3;pointer-events:none;transition:opacity .25s}
+/* Kotaknya tetep ada pas bukan giliran, cuma ga keliatan. Kalo udah diketik duluan baru nongol */
+.room:not(.mine) #bid:not(:has(#guess:not(:placeholder-shown))){opacity:0}
+.room:not(.mine) #bid:has(#guess:not(:placeholder-shown)){opacity:.55}
+.room.mine #lone,.room #bid:has(#guess:not(:placeholder-shown))~#lone{opacity:0}
+.room #hint{grid-row:6;min-height:1.5em;margin-top:6px}
+/* Ledekannya numpang di tempat daftar jawaban */
+.room #burn{grid-row:7;min-height:0;margin-top:4px;max-width:none;font-size:18px}
+.room:has(#burn:not(:empty)) #haul{opacity:0}
+.room #haul{grid-row:7;height:34px;margin-top:4px;overflow:hidden}
+.room.lobby>#scene{grid-row:3;height:clamp(230px,46vh,430px)}
+.room #welcome{grid-row:1}
+.room #terms{grid-row:2;max-width:60ch;margin:6px 0 0}
+.room #picks,.room #facts{grid-row:4;margin-top:18px}
+.room #lobby>.row{grid-row:5;justify-content:center}
+.room #notice{grid-row:6}
+.room.end>#scene{grid-row:2;height:clamp(230px,46vh,430px)}
+.room #total{grid-row:1}
+.room #best{grid-row:3;margin-top:10px}
+.room #end>.row{grid-row:4;justify-content:center}
+.room #copied{grid-row:5}
+.room #catalogue{grid-row:6;width:min(100%,760px);text-align:left}
 
 /* Adegan di room: karakter berdiri di garis tanah, squatch-nya di belakang mereka. --low: tempat nama sama nyawa di bawah garis */
-#scene{--low:60px;--big:min(100cqh - var(--low) - 34px,100cqw);position:relative;z-index:2;grid-column:2;grid-row:1;height:min(68vh,600px,52vw);container-type:size}
+#scene{--low:60px;--big:min(100cqh - var(--low) - 6px,135cqw);position:relative;z-index:2;width:100%;container-type:size}
 .room>#art{display:none}
-#woods{position:absolute;inset:0 0 calc(var(--low) - 3px)}
-#fullmoon{position:absolute;left:50%;top:0;height:min(46cqh,40cqw);aspect-ratio:1;translate:-50% 0;opacity:.5}
-#woods i{position:absolute;left:9%;bottom:47%;width:20px;height:7px;background:radial-gradient(circle,var(--late) 2.6px,transparent 3.2px) 0 0/50% 100%;animation:peek 7s infinite}
-#woods i:nth-of-type(2){left:86%;bottom:57%;animation-delay:-2.6s}
-#woods i:nth-of-type(3){left:33%;bottom:40%;scale:.8;animation-delay:-4.7s}
-#forest{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%;opacity:.42;-webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+/* Hutannya selebar layar dan naik sampe belakang soalnya */
+#woods{position:absolute;left:50%;top:-150px;bottom:calc(var(--low) - 3px);width:100vw;translate:-50% 0}
+#woods::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:4px;background:radial-gradient(circle,var(--ink) 1.3px,transparent 1.9px) 0 0/8px 4px;opacity:.6}
+#fullmoon{position:absolute;left:50%;bottom:9cqh;height:min(74cqh,74cqw);aspect-ratio:1;translate:-50% 0;opacity:.4}
+#woods i{position:absolute;left:12%;bottom:34%;width:20px;height:7px;background:radial-gradient(circle,var(--late) 2.6px,transparent 3.2px) 0 0/50% 100%;animation:peek 7s infinite}
+#woods i:nth-of-type(2){left:86%;bottom:42%;animation-delay:-2.6s}
+#woods i:nth-of-type(3){left:27%;bottom:24%;scale:.8;animation-delay:-4.7s}
+#forest{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%;opacity:.42}
+/* Makin dikit orangnya makin rapet, jadi tetep ngumpul di depan bulan */
+#ring{position:absolute;inset:0;width:min(100%,var(--all)*240px);margin:auto;container-type:size}
 #cast{position:absolute;inset:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:end;list-style:none}
-#cast::before{content:"";position:absolute;left:0;right:0;bottom:calc(var(--low) - 5px);height:4px;background:radial-gradient(circle,var(--ink) 1.3px,transparent 1.9px) 0 0/8px 4px;opacity:.6}
-#cast li{--tall:min(25cqh,92cqw/var(--all),150px);display:grid;grid-template-rows:auto 28px calc(var(--low) - 34px);justify-items:center;row-gap:3px;text-align:center;animation:rise .5s calc(var(--turn)*90ms) var(--glide) backwards}
+#cast li{--tall:min(37cqh,100cqw/var(--all),230px);display:grid;grid-template-rows:auto 28px calc(var(--low) - 34px);justify-items:center;row-gap:3px;text-align:center;animation:rise .5s calc(var(--turn)*90ms) var(--glide) backwards}
 #cast li>.beast{position:relative;width:var(--tall);height:var(--tall);transform-origin:50% 100%;transition:opacity .5s,scale .5s var(--glide)}
-#cast b{max-width:100%;padding:0 3px;overflow:hidden;font:400 20px/28px var(--show);text-overflow:ellipsis;white-space:nowrap}
+#cast b{max-width:100%;padding:0 3px;overflow:hidden;font:400 22px/28px var(--show);text-overflow:ellipsis;white-space:nowrap}
 #cast .you b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 .foot{max-width:100%;overflow:hidden;font-size:16px;line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
 .say{position:absolute;z-index:1;left:calc(var(--at)*100%);bottom:calc(var(--low) + var(--tall) + 12px);--scoop:5px;max-width:calc(96cqw/var(--all));padding:5px 13px;color:var(--on);font-weight:500;font-size:17px;line-height:1.5;transform:translateX(calc(var(--at)*-100%));animation:show .25s backwards}
@@ -168,13 +200,10 @@ select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink)
 .say s{opacity:.7}
 .say u{text-decoration:none}
 .say u:not(:empty)+.busy{display:none}
-.say em{margin-left:4px;font:400 1em/1 var(--show)}
-.say .beast{display:inline-block;width:26px;height:22px;margin-right:4px;vertical-align:-4px}
-.prize .say,.prize .foot{animation:reveal .5s calc(var(--turn)*.22s) var(--glide) backwards}
-.prey .say{z-index:2;max-width:88cqw}
+.prey .say{z-index:2;max-width:88cqw;font-size:22px}
 .safe .say{max-width:calc(130cqw/var(--all))}
 .prey>.beast{animation:startle .4s var(--glide)}
-.late .prey>.beast,.late .you.wait>.beast{animation:shiver .2s infinite}
+.late .prey>.beast{animation:shiver .2s infinite}
 #cast .away>.beast{opacity:0}
 #cast .away{color:color-mix(in srgb,var(--ink) 72%,var(--on))}
 #cast .caught .say{display:none}
@@ -200,11 +229,11 @@ select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink)
 #count{position:absolute;inset:0 0 var(--low);display:grid;place-items:center;font:400 min(70cqh,60cqw)/1 var(--show);opacity:0}
 .still #count{display:none}
 /* Makin lama makin gelap dari pinggir */
-#dusk{position:fixed;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at 62% 55%,transparent 22%,#000 105%)}
+#dusk{position:fixed;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at 50% 52%,transparent 22%,#000 105%)}
 .room #hunter,.room #chaser{display:none}
 .room #time{grid-template-columns:minmax(0,1fr) 2ch}
 .room #clock{margin-right:0}
-.room #haul{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:14px}
+.room #haul{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 20px}
 .room #haul li{display:flex;gap:6px;min-height:34px;padding:2px 0;border:0}
 .room #haul i.beast{width:24px;height:20px}
 .room #haul b{font-size:18px}
@@ -223,15 +252,6 @@ select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink)
 .board em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right}
 .board span{grid-column:1/-1;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
 .board .you b::after{content:" (you)";font:400 17px/1 Jost,Verdana,sans-serif}
-.board .gone{opacity:.6}
-.board .clash span,.board .clash em{color:color-mix(in srgb,var(--late) 74%,var(--ink));font-weight:500}
-#round{margin-top:18px}
-/* Jawabannya kebuka dari yang paling murah, yang kembar geter paling akhir */
-#rows .open span,#rows .open em{animation:reveal .5s calc(var(--turn)*.22s) var(--glide) backwards}
-#rows .clash{animation:shake .4s calc(var(--all)*.22s + .3s)}
-#price.bust{animation:shake .4s}
-#fuse{margin-top:16px}
-.still #fuse{display:none}
 /* Juaranya paling akhir */
 #ranks li{padding:9px 12px;animation:rise .5s calc(var(--turn)*.2s + .2s) var(--glide) backwards}
 #ranks .first{background:var(--ink);color:var(--on)}
@@ -239,15 +259,14 @@ select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink)
 #lobby>*{animation:rise .5s var(--glide) backwards}
 #lobby>p{animation-delay:.12s}#lobby>form{animation-delay:.2s}#lobby>#knock{animation-delay:.28s}
 #welcome span{display:inline-block;animation:reveal .8s var(--glide) backwards}
-#pace{margin-top:14px;font-weight:500}
 #ranks{margin-top:26px}
 .party #beast{font-size:clamp(40px,5vw,76px);margin:6px 0 8px}
 .party #quip{min-height:0;font-size:20px}
 
 /* Satu detik satu titik, padam dari kanan */
 #time{display:grid;grid-template-columns:auto minmax(0,1fr) 2ch;gap:12px;align-items:center;margin-bottom:clamp(14px,3.6vh,36px);font:400 30px/1 var(--show);font-variant-numeric:tabular-nums;text-align:right}
-#clock,#fuse{position:relative;height:14px;--bulb:radial-gradient(circle,var(--lamp) var(--wide),transparent calc(var(--wide) + .6px)) 0 0/4% 100%;--wide:4.4px;--lamp:var(--hair);background:var(--bulb)}
-#clock i,#fuse i{--lamp:var(--ink);position:absolute;inset:0;background:radial-gradient(circle,var(--lamp) var(--wide),transparent calc(var(--wide) + .6px)) 0 0/4% 100%}
+#clock{position:relative;height:14px;--bulb:radial-gradient(circle,var(--lamp) var(--wide),transparent calc(var(--wide) + .6px)) 0 0/4% 100%;--wide:4.4px;--lamp:var(--hair);background:var(--bulb)}
+#clock i{--lamp:var(--ink);position:absolute;inset:0;background:radial-gradient(circle,var(--lamp) var(--wide),transparent calc(var(--wide) + .6px)) 0 0/4% 100%}
 #time.late #clock i{--lamp:var(--late)}
 #time.late #seconds{color:var(--late)}
 /* Squatch-nya jalan di atas lampu jam, makin deket makin gede */
@@ -288,7 +307,7 @@ input::placeholder{color:inherit;opacity:.7}
 #next{margin-top:clamp(20px,4vh,38px)}
 
 #end,.party>#result,#lobby{align-self:start}
-#stage.end>#art,#stage.party>#art,#scene{position:sticky;top:12vh;align-self:start}
+#stage.end>#art,#stage.party>#art{position:sticky;top:12vh;align-self:start}
 #total{font-size:clamp(32px,4.2vw,60px);margin-bottom:12px}
 #copied{margin-top:12px;overflow-wrap:anywhere;white-space:pre-line}
 #copied:empty,#chain:empty{display:none}
@@ -382,29 +401,33 @@ h1{grid-row:auto;font-size:17.6vw}
 #stage.play #art,#stage.end #art{height:20vh}
 #stage.result #art{height:31vh}
 #stage.lobby #art,#stage.result.party #art{height:15vh}
-#scene{--low:46px;position:relative;top:0;grid-column:1;grid-row:auto;order:1;height:clamp(132px,24vh,240px)}
-.play>#scene{height:clamp(104px,var(--seen,100vh)*.55 - 108px,360px)}
-#woods{left:-24px;right:-24px}
-#picks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}#picks select{padding:0;font-size:17px}
-#rules button{font-size:18px}#rules div[role=group]{gap:4px 22px}
+#stage.room{gap:0}
+#stage.room.play{height:calc(var(--seen,100vh) - 104px)}
+.room #question{font-size:clamp(20px,calc(var(--seen,100vh)*.055),min(7vw,30px))}
+.room.lobby>#scene,.room.end>#scene{height:clamp(190px,34vh,300px)}
+#scene{--low:46px}
+#woods{top:-110px}
+#fullmoon{height:min(66cqh,74cqw)}
+.room #terms{font-size:16px;line-height:1.4}
+.room #picks:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;width:100%;text-align:left}
+#picks select{padding:0;font-size:17px}
+.room #facts:not([hidden]){gap:2px 18px}
 #cast li{grid-template-rows:auto 22px calc(var(--low) - 28px)}
 #cast b{font-size:16px;line-height:22px}
 .foot{font-size:14px;line-height:1.2}
 .say{padding:3px 9px;font-size:15px}
+.prey .say{font-size:18px}
 .lives{gap:3px;padding:4px 0}.lives i{width:8px;height:8px}
 #scene.crowd{--low:62px}
 .crowd #cast li{grid-template-rows:auto 22px 20px 20px}
 .crowd #cast b{font-size:15px;line-height:20px}
 .crowd .foot{padding-top:7px;font-size:12px;line-height:14px}
 .crowd .lives{gap:2px;padding:4px 0}.crowd .lives i{width:5px;height:5px;border-width:1px}
-.room #haul li:nth-child(n+13){display:none}
-.room #lone{margin-top:6px;font-size:17px}
-.room #lone.mine{font-size:23px}
-.room #bid{margin-top:8px}
-.room #hint{margin-top:8px}
+.room #hint,.room #burn{margin-top:2px;font-size:16px}
+.room #haul{height:32px;margin-top:0}
 /* Keyboard HP makan separo layar, jadi gambarnya ngalah biar jawabannya tetep keliatan. Skornya udah ada di atas */
 #stage.play.blitz #art{display:none}
-#modes button,#rules button{min-height:44px}
+#modes button{min-height:44px}
 #clock{--wide:2.5px;margin-right:14px}
 #time{gap:10px}
 .squad small span{display:none}
@@ -425,8 +448,6 @@ h1{grid-row:auto;font-size:17.6vw}
 #cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
 #cats b{font-size:17px}#cats small{font-size:14px}
 #question{font-size:clamp(25px,7.6vw,34px)}
-.room #question{font-size:min(clamp(25px,7.6vw,34px),max(21px,var(--seen,100vh)*.055))}
-.room #time{margin-bottom:8px}
 #time{margin-bottom:16px;font-size:26px}
 #ladder{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 #ladder li{grid-template-columns:minmax(0,1fr);justify-items:center;align-items:start;font-size:14px;text-align:center}
