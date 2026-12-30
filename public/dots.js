@@ -8,7 +8,7 @@ const Dots = (() => {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false });
   if (!gl) {
     const still = () => {};
-    return { show: still, write: still, load: still, clear: still, colors: still, flood: color => { document.body.style.backgroundColor = color; } };
+    return { show: still, write: still, load: still, clear: still, colors: still, stamp: target => target.classList.add('flat'), flood: color => { document.body.style.backgroundColor = color; } };
   }
 
   // Gambarnya jadi dari kiri atas ke kanan bawah: SPREAD jarak titik pertama sama terakhir, GROW lama satu titik berubah
@@ -194,6 +194,31 @@ const Dots = (() => {
     }));
   }
 
+  // Dicetak sekali ke kanvas lain. Buat gambar yang digerakin CSS, jadi titiknya ga usah diitung ulang tiap gerak.
+  // under: warna alas di balik titiknya, biar yang di belakang ga tembus
+  async function stamp(target, name, under) {
+    const wide = target.clientWidth, high = target.clientHeight, image = await load(name).catch(e => console.warn(e.message));
+    if (!image || !wide || !high) return;
+    target.width = Math.round(wide * ratio); target.height = Math.round(high * ratio);
+    const pen = target.getContext('2d'), fit = Math.max(wide / image.width, high / image.height), w = image.width * fit / wide, h = image.height * fit / high;
+    // Gambarnya menuhin tempatnya, kelebihannya kepotong di atas dan samping
+    const fill = (brush, across, down) => brush.drawImage(image, across * (1 - w) / 2, down * (1 - h), across * w, down * h);
+    pen.scale(ratio, ratio);
+    if (under) {
+      fill(pen, wide, high);
+      pen.globalCompositeOperation = 'source-in';
+      pen.fillStyle = under;
+      pen.fillRect(0, 0, wide, high);
+      pen.globalCompositeOperation = 'source-over';
+    }
+    for (const { x, y, size, color } of sample({ left: 0, top: 0, width: wide, height: high }, fill, false, name === 'squatch' ? rgb(palette.accent) : null)) {
+      pen.fillStyle = `rgb(${color.map(part => Math.round(part * 255)).join(' ')})`;
+      pen.beginPath();
+      pen.arc(x, y, size / 2, 0, 2 * Math.PI);
+      pen.fill();
+    }
+  }
+
   // Warna latar baru nyebar sebagai titik dari tempat yang diklik
   function flood(color) {
     if (wipe) document.body.style.backgroundColor = wipe.color;
@@ -271,5 +296,5 @@ const Dots = (() => {
   canvas.addEventListener('webglcontextrestored', () => { setup(); refit(); });
   addEventListener('pointerdown', e => { click.x = e.clientX; click.y = e.clientY; }, true);
   requestAnimationFrame(frame);
-  return { show, write, load, clear, flood, colors: next => { palette = next; } };
+  return { show, write, stamp, load, clear, flood, colors: next => { palette = next; } };
 })();

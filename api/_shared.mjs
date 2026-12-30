@@ -11,14 +11,17 @@ const LONGEST_BODY = 4000;
 const PER_MINUTE = 90;
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-const bank = new Function(`${['questions.js', 'draw.js', 'daily.js', 'match.js'].map(read).join(';')};return { QUESTIONS, COUNTRY_NAMES, DAILY, Match, Draw }`)();
+const bank = new Function(`${['questions.js', 'draw.js', 'daily.js', 'match.js', 'rules.js'].map(read).join(';')};return { QUESTIONS, COUNTRY_NAMES, DAILY, Match, Draw, RULES }`)();
+export const rules = bank.RULES;
 export const referee = makeReferee({ ...bank, words: read('dictionary.txt'), readPack: async pack => JSON.parse(read(`packs/${pack}.json`)) });
 
 // Soal Daily yang belum lewat ga boleh keluar di sini
-export function drawFor(cat, seen) {
+function openPool() {
   const soon = new Set(referee.soonIds());
-  return bank.Draw.questions(cat, bank.QUESTIONS.filter(q => !soon.has(q.id) && q.id !== TASTER), seen);
+  return bank.QUESTIONS.filter(q => !soon.has(q.id) && q.id !== TASTER);
 }
+export const drawFor = (cat, seen) => bank.Draw.questions(cat, openPool(), seen);
+export const drawWide = (cat, seen, count) => bank.Draw.wide(cat, openPool(), seen, count);
 
 export async function redis(commands) {
   const reply = await fetch(`${process.env.KV_REST_API_URL}/pipeline`, {

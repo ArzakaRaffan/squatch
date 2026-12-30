@@ -1,9 +1,10 @@
-// Main bareng temen. room: semua ngerjain soal yang sama barengan. dare: temen ngerjain 7 soal yang sama belakangan, lewat link.
-// Satu meja disimpen jadi satu hash di Redis, jadi ngeliat isinya cukup satu perintah
+// Main bareng temen. room: main barengan, aturannya dipilih host. dare: temen ngerjain 7 soal yang sama belakangan, lewat link.
 import { randomInt, randomUUID } from 'node:crypto';
 import { drawFor, pickOf, readTyped, receive, redis, referee, reply, sealOf, spend } from './_shared.mjs';
 import { makeJudge } from './_judge.mjs';
 import { roastAfter } from './_roast.mjs';
+import { forget, hostOf, present, readRules, readTable, seatOf, spotOf } from './_table.mjs';
+import { answerTurn, canMurmur, dealTurns, moveTurn, viewTurns } from './_turns.mjs';
 
 const { ROUNDS } = referee;
 // Tanpa huruf hidup biar ga jadi kata aneh, tanpa Y biar ga ketuker sama V
@@ -15,13 +16,13 @@ const MOST_SEATS = { room: 8, dare: 30 }, LONGEST_NAME = 16, MOST_SEEN = 200;
 const LIMITS = { all: 100, each: 20 };
 // Satu rumah bisa main bareng dari satu alamat, jadi batas per menitnya lebih longgar
 const PER_MINUTE = 600;
-// Sama kayak Daily: 25 detik main, 10 detik waktu yang dibalikin pas ngecek, 10 detik buat sinyal lemot
-const LATE_MS = 45000, PLAY_MS = 25000, FIRST_MS = 5000, REVEAL_MS = 10000;
+// Di atas waktu mainnya: 10 detik waktu yang dibalikin pas ngecek, 10 detik buat sinyal lemot
+const SLACK_MS = 20000, FIRST_MS = 5000, REVEAL_MS = 10000;
+const playMs = table => table.rules.seconds * 1000, lateMs = table => playMs(table) + SLACK_MS;
 // Tebakan salah yang diliatin ke temen, yang paling baru aja
 const MOST_WRONG = 3;
 const NO_SALE = { name: 'No answer', said: 'No answer', price: 0, typed: '' };
 
-const spotOf = code => `meja:${code}`;
 const playerOf = request => /(?:^|;\s*)kursi=([0-9a-f-]{36})(?:;|$)/.exec(request.headers.get('cookie') ?? '')?.[1];
 const seatCookie = player => ({ headers: { 'Set-Cookie': `kursi=${player}; Max-Age=${COOKIE_SECONDS}; Path=/api/table; HttpOnly; Secure; SameSite=Strict` } });
 const readName = name => typeof name === 'string' ? name.normalize('NFKC').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, LONGEST_NAME) : '';
@@ -29,57 +30,19 @@ const readName = name => typeof name === 'string' ? name.normalize('NFKC').repla
 // Karakter yang dipake. Browser yang kenal daftarnya, di sini cukup mastiin bentuknya nama file
 const readHunter = hunter => /^[a-z]{1,16}$/.test(hunter) ? hunter : '';
 
-// Yang lagi nunggu nanya tiap dua detik. Pertanyaan yang barengan cukup sekali baca Redis
-const FRESH_MS = 1000, recent = new Map();
-async function readTable(code, reuse = false) {
-  for (const [other, { at }] of recent) if (Date.now() - at > FRESH_MS) recent.delete(other);
-  if (!reuse || !recent.has(code)) recent.set(code, { at: Date.now(), reading: redis([['HGETALL', spotOf(code)]]) });
-  const [flat] = await recent.get(code).reading;
-  return flat.length ? layOut(code, flat) : null;
-}
-
-function layOut(code, flat) {
-  const kept = new Map();
-  for (let i = 0; i < flat.length; i += 2) kept.set(flat[i], flat[i + 1]);
-  const named = start => [...kept.keys()].filter(key => key.startsWith(start)).map(key => key.slice(start.length));
-  const games = named('soal:').map(Number), game = Math.max(0, ...games);
-  const sale = (round, player) => kept.has(`jual:${game}:${round}:${player}`) ? JSON.parse(kept.get(`jual:${game}:${round}:${player}`)) : null;
-  // Catatan yang cuma berlaku buat satu soal, jadi yang dari soal lama diabaikan
-  const noteOf = (kind, round, player) => {
-    const note = kept.has(`${kind}:${player}`) ? JSON.parse(kept.get(`${kind}:${player}`)) : null;
-    return note?.at === `${game}:${round}` ? note : null;
-  };
-  const table = {
-    code, game, sale, typing: (round, player) => noteOf('ketik', round, player)?.typed ?? '', wrong: (round, player) => noteOf('salah', round, player)?.said ?? [], kind: kept.get('jenis'), cat: kept.get('kategori') ?? 'all',
-    ids: game ? JSON.parse(kept.get(`soal:${game}`)) : [],
-    used: games.flatMap(number => JSON.parse(kept.get(`soal:${number}`))),
-    oldSales: named(`jual:${game}:`).map(key => `jual:${game}:${key}`),
-    openedAt: (round, player) => Number(kept.get(`buka:${round}:${player}`) ?? 0),
-    startsAt: round => Number(kept.get(`mulai:${game}:${round}`) ?? 0),
-    seats: named('nama:').map(player => ({ player, ...JSON.parse(kept.get(`nama:${player}`)) })).sort((a, b) => a.at - b.at || (a.player < b.player ? -1 : 1)),
-  };
-  // Yang udah keluar tetep keliatan kalo sempet ngejawab
-  table.seats = table.seats.filter(seat => !seat.gone || table.ids.some((_, round) => sale(round, seat.player)));
-  table.round = table.ids.findLastIndex((_, round) => table.startsAt(round));
-  return table;
-}
-
-const present = table => table.seats.filter(seat => !seat.gone);
-const seatOf = (table, player) => present(table).find(seat => seat.player === player);
-const hostOf = table => present(table)[0];
 // Yang soal sebelumnya ga ngejawab sama sekali berarti udah pergi, jadi ga ditungguin
 const awaited = (table, round) => present(table).filter(({ player, at }) => round ? table.sale(round - 1, player) : at <= table.startsAt(0));
 function isDone(table, round) {
   const startsAt = table.startsAt(round), waiting = awaited(table, round);
   if (!startsAt || Date.now() < startsAt) return false;
-  return Date.now() > startsAt + LATE_MS || waiting.length > 0 && waiting.every(({ player }) => table.sale(round, player));
+  return Date.now() > startsAt + lateMs(table) || waiting.length > 0 && waiting.every(({ player }) => table.sale(round, player));
 }
-const isOver = table => table.game > 0 && isDone(table, ROUNDS - 1);
+const isOver = table => table.turn ? table.turn.over : table.game > 0 && isDone(table, table.ids.length - 1);
 
 // Soal berikutnya dijadwalin sama siapa aja yang pertama ngeliat semuanya udah ngejawab. HSETNX: jadwalnya cuma bisa ditulis sekali
 async function moveOn(table) {
   const { code, game, round } = table;
-  if (!game || round === ROUNDS - 1 || !isDone(table, round)) return table;
+  if (!game || round === table.ids.length - 1 || !isDone(table, round)) return table;
   await redis([['HSETNX', spotOf(code), `mulai:${game}:${round + 1}`, Date.now() + REVEAL_MS]]);
   return readTable(code);
 }
@@ -91,7 +54,7 @@ function rowsOf(table, round) {
     return sale ? [{ seat, name: sale.name, said: sale.said, price: sale.price, taken: sale.taken === true, clash: false }] : [];
   });
   const twins = one => rows.filter(other => other.price && other.name.toLowerCase() === one.name.toLowerCase()).length;
-  return table.kind === 'dare' ? rows : rows.map(row => row.price && twins(row) > 1 ? { ...row, price: 0, clash: true } : row);
+  return table.kind === 'dare' || table.rules.twins === 'keep' ? rows : rows.map(row => row.price && twins(row) > 1 ? { ...row, price: 0, clash: true } : row);
 }
 
 // Yang keliatan temen selama soalnya jalan. Hurufnya baru kebaca sama yang udah ngejawab, yang masih main cuma tau panjangnya
@@ -105,8 +68,8 @@ function liveOf(table, player, canRead) {
 const playedBy = (table, player) => table.ids.filter((_, round) => table.sale(round, player)).length;
 
 function viewFor(table, player) {
-  const { kind, code, cat, game, ids, seats, round } = table, me = seatOf(table, player), now = Date.now();
-  const mine = seats.findIndex(seat => seat.player === player), view = { kind, code, cat, game };
+  const { kind, code, game, ids, seats, round, rules, plan } = table, me = seatOf(table, player), now = Date.now();
+  const mine = seats.findIndex(seat => seat.player === player), view = { kind, code, cat: rules.cat, game, rules, plan };
   if (kind === 'dare') {
     const done = me ? playedBy(table, player) : 0, over = done === ROUNDS;
     const rounds = ids.map((_, at) => rowsOf(table, at)), totals = seats.map((_, seat) => rounds.flat().reduce((sum, row) => row.seat === seat ? sum + row.price : sum, 0));
@@ -117,14 +80,14 @@ function viewFor(table, player) {
       seats: seats.map((seat, at) => ({ name: seat.name, hunter: seat.hunter, you: seat === me, played: playedBy(table, seat.player), total: playedBy(table, seat.player) === ROUNDS ? totals[at] : null })),
     };
   }
-  const over = isOver(table), started = game > 0 && now >= table.startsAt(round), closed = over ? ROUNDS : Math.max(0, round);
+  const over = isOver(table), started = game > 0 && now >= table.startsAt(round), closed = over ? ids.length : Math.max(0, round);
   const rounds = ids.slice(0, closed).map((_, at) => rowsOf(table, at)), current = started && !over && mine >= 0 ? table.sale(round, player) : null;
   const fair = rounds.map((rows, at) => {
     const row = rows.find(({ seat }) => seat === mine);
     return row ? { ...table.sale(at, player), price: row.price, clash: row.clash } : NO_SALE;
   });
   return {
-    ...view, over, rounds, round: over ? ROUNDS : round,
+    ...view, over, rounds, round: over ? ids.length : round,
     ids: me ? ids.slice(0, started ? round + 1 : closed) : [], mine: me ? [...fair, ...current ? [current] : []] : [],
     startsIn: game && !started ? table.startsAt(round) - now : 0, openFor: started && !over ? now - table.startsAt(round) : 0,
     seats: seats.map((seat, at) => ({
@@ -137,6 +100,7 @@ function viewFor(table, player) {
 async function show(code, player, reuse) {
   const table = await readTable(code, reuse);
   if (!table) return { lost: true };
+  if (table.turn) return viewTurns(await moveTurn(table), player);
   const view = viewFor(table.kind === 'room' ? await moveOn(table) : table, player);
   // Jawaban soal yang lagi jalan disiapin dari sekarang, jadi pas nebak ga nunggu
   if (table.kind === 'room' && view.openFor) await referee.load(view.ids.at(-1) ?? table.ids[table.round]);
@@ -191,16 +155,24 @@ async function leave({ table, player }) {
   return {};
 }
 
+// Aturan yang lagi dipilih host, biar keliatan sama yang nunggu. Yang berlaku nanti yang dikirim pas mulai
+async function plan({ table, player, sent }) {
+  const rules = readRules(sent.rules);
+  if (table.kind !== 'room' || !rules || !seatOf(table, player)) return null;
+  await redis([['HSET', spotOf(table.code), 'aturan', JSON.stringify(rules)]]);
+  return {};
+}
+
 async function start({ table, player, sent }) {
-  const { code, game, used, oldSales } = table, seen = Array.isArray(sent.seen) ? sent.seen.slice(-MOST_SEEN) : [];
-  const isCat = sent.cat === 'all' || Object.values(referee.byId).some(q => q.cat === sent.cat);
+  const { code, game, used, old } = table, seen = Array.isArray(sent.seen) ? sent.seen.slice(-MOST_SEEN) : [], rules = readRules(sent.rules), here = present(table);
   // Siapa aja boleh mulai, jadi room-nya ga mati kalo host-nya nutup tab. Di layar, tombolnya muncul di host duluan
-  if (table.kind !== 'room' || !isCat || !seatOf(table, player) || present(table).length < 2) return null;
+  if (table.kind !== 'room' || !rules || !seatOf(table, player) || here.length < 2) return null;
   if (sent.game === game && (!game || isOver(table))) {
-    const next = game + 1, ids = drawFor(sent.cat, [...used, ...seen]), spot = spotOf(code);
+    const next = game + 1, spot = spotOf(code), startsAt = Date.now() + FIRST_MS, past = [...used, ...seen];
+    const { ids, turn } = rules.way === 'turns' ? dealTurns(rules, here, past, startsAt) : { ids: drawFor(rules.cat, past).slice(0, rules.rounds) };
     await redis([
-      ['HSETNX', spot, `mulai:${next}:0`, Date.now() + FIRST_MS], ['HSETNX', spot, `soal:${next}`, JSON.stringify(ids)],
-      ['HSET', spot, 'kategori', sent.cat], ['EXPIRE', spot, KEEP_SECONDS.room], ...oldSales.length ? [['HDEL', spot, ...oldSales]] : [],
+      ['HSETNX', spot, `main:${next}`, JSON.stringify(rules)], ['HSETNX', spot, turn ? `giliran:${next}:0` : `mulai:${next}:0`, turn ? JSON.stringify(turn) : startsAt],
+      ['HSETNX', spot, `soal:${next}`, JSON.stringify(ids)], ['HSET', spot, 'aturan', JSON.stringify(rules)], ['EXPIRE', spot, KEEP_SECONDS.room], ['HDEL', spot, ...old],
     ]);
   }
   return show(code, player);
@@ -209,7 +181,8 @@ async function start({ table, player, sent }) {
 // Ketikan yang belum dikirim, buat diliat temen. Dicatet cuma kalo soalnya masih jalan
 async function murmur({ code, game, round, typed }, player) {
   const table = await readTable(code, true), line = readTyped(typed);
-  if (!table || line === null || !seatOf(table, player) || game !== table.game || round !== table.round || table.sale(round, player) || isDone(table, round)) return;
+  if (!table || line === null || !seatOf(table, player) || game !== table.game || round !== table.round) return;
+  if (table.turn ? !canMurmur(table, player) : table.sale(round, player) || isDone(table, round)) return;
   await redis([['HSET', spotOf(code), `ketik:${player}`, JSON.stringify({ at: `${game}:${round}`, typed: line })]]);
 }
 
@@ -223,11 +196,12 @@ async function openRound({ table, player, sent }) {
 
 async function guess({ table, player, sent, caller }) {
   const { code, game, ids, kind } = table, { round, last } = sent, typed = readTyped(sent.typed);
+  if (table.turn) return answerTurn({ table, player, sent, typed, caller });
   if (typed === null || !seatOf(table, player) || !Number.isInteger(round) || !ids[round]) return new Response(null, { status: 400 });
   const openedAt = kind === 'dare' ? table.openedAt(round, player) : table.startsAt(round);
   const isTurn = kind === 'dare' ? round === playedBy(table, player) : round === table.round && !table.sale(round, player) && !isDone(table, round);
   if (sent.game !== game || !isTurn || !openedAt || Date.now() < openedAt) return new Response(null, { status: 409 });
-  const isLate = Date.now() > openedAt + LATE_MS, judge = makeJudge(caller), id = ids[round];
+  const isLate = Date.now() > openedAt + lateMs(table), judge = makeJudge(caller), id = ids[round];
   const { sale: full, hint } = isLate ? await referee.settle(id, '', true) : await referee.settle(id, typed, last === true, judge.appeal);
   if (!full) {
     const said = [...table.wrong(round, player), typed].slice(-MOST_WRONG);
@@ -235,7 +209,7 @@ async function guess({ table, player, sent, caller }) {
     return reply({ hint }, roastAfter(judge, referee.byId[id]), judge.chores);
   }
   // Contoh jawabannya ditahan dulu, soalnya temennya mungkin masih mikir
-  const isTaken = !full.price && Date.now() >= openedAt + PLAY_MS;
+  const isTaken = !full.price && Date.now() >= openedAt + playMs(table);
   const sale = { name: full.name, said: full.said, price: full.price, typed: full.typed, ...isTaken && { taken: true } };
   const [noted] = await redis([['HSETNX', spotOf(code), `jual:${game}:${round}:${player}`, JSON.stringify(sale)], ...pickOf(id, sale)]);
   if (!noted) return new Response(null, { status: 409 });
@@ -245,10 +219,11 @@ async function guess({ table, player, sent, caller }) {
 async function review({ table, player }) {
   const over = table.kind === 'dare' ? playedBy(table, player) === ROUNDS : isOver(table);
   if (!seatOf(table, player) || !over) return null;
-  return { reviews: await Promise.all(table.ids.map((id, round) => referee.review(id, table.sale(round, player) ?? NO_SALE))) };
+  const ids = table.turn ? table.ids.slice(0, table.turn.bout + 1) : table.ids;
+  return { reviews: await Promise.all(ids.map((id, round) => referee.review(id, table.sale(round, player) ?? NO_SALE))) };
 }
 
-const OPENERS = { room: openRoom, dare: openDare }, MOVES = { sit, leave, start, round: openRound, guess, review };
+const OPENERS = { room: openRoom, dare: openDare }, MOVES = { sit, leave, plan, start, round: openRound, guess, review };
 
 export async function POST(request) {
   const { refusal, caller, sent } = await receive(request, PER_MINUTE);
@@ -266,7 +241,7 @@ export async function POST(request) {
     const table = await readTable(sent.code), player = known ?? randomUUID();
     if (!table) return Response.json({ lost: true });
     answer = await MOVES[move]({ table, player, sent, caller });
-    recent.delete(sent.code);
+    forget(sent.code);
     if (answer instanceof Response) return answer;
     if (answer) return Response.json(answer, move === 'sit' ? seatCookie(player) : undefined);
   }

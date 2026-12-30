@@ -40,6 +40,12 @@ const Draw = (() => {
     const from = cat === 'all' ? mixOfCats()[0] : cat;
     return drawOne(pool.filter(q => q.blitz && q.cat === from && (cat !== 'all' || q.easy)), seen).id;
   }
+  // Mode giliran butuh soal yang jawabannya banyak juga, satu tiap ada yang ketangkep
+  function wide(cat, pool, seen, count) {
+    const picked = [];
+    while (picked.length < count) picked.push(blitz(cat, pool.filter(q => !picked.includes(q.id)), seen));
+    return picked;
+  }
   function questions(cat, pool, seen) {
     if (cat === 'all') return drawMix(pool.filter(q => q.easy), seen);
     const fresh = freshFirst(pool.filter(q => q.cat === cat), seen);
@@ -60,5 +66,5 @@ const Draw = (() => {
     return order.map(q => q.id);
   }
 
-  return { ROUNDS, shuffle, questions, blitz };
+  return { ROUNDS, shuffle, questions, blitz, wide };
 })();
