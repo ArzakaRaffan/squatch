@@ -44,7 +44,8 @@ async function extendStreak(day, player) {
   const replies = await remember([['GET', streakOf(player)]]);
   if (!replies) return;
   const streak = readStreak(replies[0]), count = streak.day === day - 1 ? streak.count + 1 : 1;
-  await remember([['SET', streakOf(player), JSON.stringify({ count, day }), 'EX', KEEP_SECONDS]]);
+  // best nentuin karakter yang udah kebuka, jadi disimpen seumur cookie-nya
+  await remember([['SET', streakOf(player), JSON.stringify({ count, day, best: Math.max(streak.best ?? 0, count) }), 'EX', COOKIE_SECONDS]]);
 }
 
 async function openRound(day, round, known, caller) {

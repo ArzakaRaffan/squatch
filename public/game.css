@@ -70,7 +70,8 @@ button:disabled{opacity:.55;cursor:default}
 
 #daily{min-height:64px;padding:14px 34px;font:400 23px/1.2 var(--show)}
 #deal{margin-top:16px;max-width:34ch}
-#friends{padding:8px 0;margin-top:6px}
+#today .row{margin-top:6px;gap:0 24px}
+#today .plain{padding:8px 0}
 #modes{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 14px}
 #modes div{display:flex;gap:18px}
 #modes button{min-height:36px;padding:2px 0;background:none;color:var(--ink);font:400 21px/1.2 var(--show);opacity:.72}
@@ -115,7 +116,7 @@ button:disabled{opacity:.55;cursor:default}
 #bid{transition:opacity .3s}
 #bid.shut{opacity:.35}
 .tally b{display:inline-block;font:400 24px/1 var(--show);font-variant-numeric:tabular-nums}
-.blitz .late+#seconds,.party .late+#seconds{animation:beat 1s infinite}
+.late #seconds{animation:beat 1s infinite}
 .blitz #total{animation:reveal .8s var(--glide) backwards}
 .blitz #catalogue .samples li{animation:rise .45s calc(var(--i)*55ms + .3s) var(--glide) backwards}
 #stage.blitz>#play{align-self:start}
@@ -129,6 +130,31 @@ button:disabled{opacity:.55;cursor:default}
 select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:var(--on);color:inherit;font:400 21px/1.2 var(--show)}
 .board{list-style:none;border-bottom:1px solid var(--hair)}
 .board li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;align-items:baseline;padding:9px 2px;border-top:1px solid var(--hair)}
+/* Baris pemain: karakternya di kiri */
+.board li:has(>.beast){grid-template-columns:34px minmax(0,1fr) auto;align-items:center}
+.board li>.beast{grid-row:1/3;width:34px;height:42px}
+.board li>.beast~span{grid-column:2/-1}
+.board s{opacity:.72}
+.board u{text-decoration:none;letter-spacing:.04em}
+.board u:not(:empty)+.busy{display:none}
+#crew li>.beast,#ranks li>.beast{grid-row:auto}
+#lone:empty{display:none}
+#lone{color:color-mix(in srgb,var(--late) 74%,var(--ink));font-weight:500}
+#camp{margin-top:6px}
+/* Di sini ketikannya selalu disensor, jadi titiknya digedein */
+#camp u{font-size:30px;line-height:0;letter-spacing:-.02em;vertical-align:-.12em}
+#camp .in,#camp .taken{opacity:.72}
+#camp li,#rows .wait{animation:show .3s backwards}
+/* Lemari karakter */
+.squad{grid-column:1/-1;margin-top:8px}
+#closet{margin-top:30px}
+.squad div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:480px;margin-top:10px}
+.squad b{font:400 1.1em/1 var(--show)}
+.squad button{display:grid;justify-items:center;gap:2px;min-height:74px;padding:6px 0 4px;background:none;color:var(--ink);border-bottom:2px solid transparent}
+.squad button[aria-pressed=true]{border-bottom-color:var(--ink)}
+.squad button:enabled:not([aria-pressed=true]) i{opacity:.72}
+.squad i{width:100%;height:46px}
+.squad small{min-height:1.2em;font-size:14px;line-height:1.2;white-space:nowrap}
 .board b{font:400 21px/1.3 var(--show);overflow-wrap:anywhere}
 .board em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right}
 .board span{grid-column:1/-1;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
@@ -157,11 +183,21 @@ select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink)
 .party #quip{min-height:0;font-size:20px}
 
 /* Satu detik satu titik, padam dari kanan */
-#time{display:grid;grid-template-columns:minmax(0,1fr) 2ch;gap:20px;align-items:center;margin-bottom:clamp(14px,3.6vh,36px);font:400 30px/1 var(--show);font-variant-numeric:tabular-nums;text-align:right}
-#clock,#fuse{position:relative;height:14px;--bulb:radial-gradient(circle,var(--lamp) 4.4px,transparent 5px) 0 0/4% 100%;--lamp:var(--hair);background:var(--bulb)}
-#clock i,#fuse i{--lamp:var(--ink);position:absolute;inset:0;background:radial-gradient(circle,var(--lamp) 4.4px,transparent 5px) 0 0/4% 100%}
-#clock.late i{--lamp:var(--late)}
-#clock.late+#seconds{color:var(--late)}
+#time{display:grid;grid-template-columns:auto minmax(0,1fr) 2ch;gap:12px;align-items:center;margin-bottom:clamp(14px,3.6vh,36px);font:400 30px/1 var(--show);font-variant-numeric:tabular-nums;text-align:right}
+#clock,#fuse{position:relative;height:14px;--bulb:radial-gradient(circle,var(--lamp) var(--wide),transparent calc(var(--wide) + .6px)) 0 0/4% 100%;--wide:4.4px;--lamp:var(--hair);background:var(--bulb)}
+#clock i,#fuse i{--lamp:var(--ink);position:absolute;inset:0;background:radial-gradient(circle,var(--lamp) var(--wide),transparent calc(var(--wide) + .6px)) 0 0/4% 100%}
+#time.late #clock i{--lamp:var(--late)}
+#time.late #seconds{color:var(--late)}
+/* Squatch-nya jalan di atas lampu jam, makin deket makin gede */
+#hunter{width:36px;height:46px}
+#clock{container-type:inline-size;margin-right:22px}
+#chaser{--shape:url(img/squatch.svg);position:absolute;left:0;bottom:-10px;width:42px;height:46px;margin-left:-14px;transform-origin:50% 100%;animation:gait .55s ease-in-out infinite alternate}
+.late #chaser{color:var(--late)}
+.late #hunter{animation:shiver .22s infinite}
+#time.caught #hunter{z-index:1;animation:none}
+.blitz #hunter,.blitz #chaser{display:none}
+.blitz #time{grid-template-columns:minmax(0,1fr) 2ch}
+.blitz #clock{margin-right:0}
 #question{font-size:clamp(30px,3.9vw,58px)}
 #question span{display:inline-block;pointer-events:none;animation:rise .6s var(--glide) backwards}
 #note{margin-top:12px}
@@ -252,6 +288,8 @@ input::placeholder{color:inherit;opacity:.7}
 @keyframes rise{from{opacity:0;transform:translateY(.5em)}}
 @keyframes show{from{opacity:0}}
 @keyframes foil{0%,50%{background:var(--ink);color:var(--on)}}
+@keyframes gait{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+@keyframes shiver{25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
 @keyframes beat{0%{transform:scale(1.16)}35%{transform:none}}
 @keyframes blink{50%{opacity:.2}}
 @keyframes dip{40%{opacity:.35}}
@@ -283,6 +321,13 @@ h1{grid-row:auto;font-size:17.6vw}
 /* Keyboard HP makan separo layar, jadi gambarnya ngalah biar jawabannya tetep keliatan. Skornya udah ada di atas */
 #stage.play.blitz #art{display:none}
 #modes button{min-height:44px}
+#clock{--wide:2.5px;margin-right:14px}
+#time{gap:10px}
+#stage.play.party #art{height:13vh}
+#camp{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:0 14px}
+#camp span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.squad small span{display:none}
+.blitz #clock{--wide:4.4px}
 .blitz #time{margin-bottom:10px}
 .blitz #question{font-size:clamp(23px,6.6vw,30px)}
 .blitz #bid{margin-top:12px}
@@ -309,6 +354,8 @@ h1{grid-row:auto;font-size:17.6vw}
 .stop .slot{order:-1;height:34vh}
 #verdict{min-height:130px}
 #catalogue div{padding-left:0}}
+/* Keyboard HP lagi kebuka: temennya lebih penting daripada gambarnya */
+@media(max-width:760px) and (max-height:580px){#stage.play.party #art{display:none}}
 @media(max-width:350px){form{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px) and (max-height:620px){#stage.play #art{height:11vh}}
 @media(max-height:480px) and (min-width:761px){#question{font-size:30px}#beast{font-size:52px}form{margin-top:8px}#time{margin-bottom:10px}}

@@ -14,15 +14,20 @@ const MOST_SEATS = { room: 8, dare: 30 }, LONGEST_NAME = 16, MOST_SEEN = 200;
 // Meja baru per hari, buat semua orang dan buat satu alamat
 const LIMITS = { all: 100, each: 20 };
 // Satu rumah bisa main bareng dari satu alamat, jadi batas per menitnya lebih longgar
-const PER_MINUTE = 400;
+const PER_MINUTE = 600;
 // Sama kayak Daily: 25 detik main, 10 detik waktu yang dibalikin pas ngecek, 10 detik buat sinyal lemot
-const LATE_MS = 45000, FIRST_MS = 5000, REVEAL_MS = 10000;
+const LATE_MS = 45000, PLAY_MS = 25000, FIRST_MS = 5000, REVEAL_MS = 10000;
+// Tebakan salah yang diliatin ke temen, yang paling baru aja
+const MOST_WRONG = 3;
 const NO_SALE = { name: 'No answer', said: 'No answer', price: 0, typed: '' };
 
 const spotOf = code => `meja:${code}`;
 const playerOf = request => /(?:^|;\s*)kursi=([0-9a-f-]{36})(?:;|$)/.exec(request.headers.get('cookie') ?? '')?.[1];
 const seatCookie = player => ({ headers: { 'Set-Cookie': `kursi=${player}; Max-Age=${COOKIE_SECONDS}; Path=/api/table; HttpOnly; Secure; SameSite=Strict` } });
 const readName = name => typeof name === 'string' ? name.normalize('NFKC').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, LONGEST_NAME) : '';
+
+// Karakter yang dipake. Browser yang kenal daftarnya, di sini cukup mastiin bentuknya nama file
+const readHunter = hunter => /^[a-z]{1,16}$/.test(hunter) ? hunter : '';
 
 // Yang lagi nunggu nanya tiap dua detik. Pertanyaan yang barengan cukup sekali baca Redis
 const FRESH_MS = 1000, recent = new Map();
@@ -39,8 +44,13 @@ function layOut(code, flat) {
   const named = start => [...kept.keys()].filter(key => key.startsWith(start)).map(key => key.slice(start.length));
   const games = named('soal:').map(Number), game = Math.max(0, ...games);
   const sale = (round, player) => kept.has(`jual:${game}:${round}:${player}`) ? JSON.parse(kept.get(`jual:${game}:${round}:${player}`)) : null;
+  // Catatan yang cuma berlaku buat satu soal, jadi yang dari soal lama diabaikan
+  const noteOf = (kind, round, player) => {
+    const note = kept.has(`${kind}:${player}`) ? JSON.parse(kept.get(`${kind}:${player}`)) : null;
+    return note?.at === `${game}:${round}` ? note : null;
+  };
   const table = {
-    code, game, sale, kind: kept.get('jenis'), cat: kept.get('kategori') ?? 'all',
+    code, game, sale, typing: (round, player) => noteOf('ketik', round, player)?.typed ?? '', wrong: (round, player) => noteOf('salah', round, player)?.said ?? [], kind: kept.get('jenis'), cat: kept.get('kategori') ?? 'all',
     ids: game ? JSON.parse(kept.get(`soal:${game}`)) : [],
     used: games.flatMap(number => JSON.parse(kept.get(`soal:${number}`))),
     oldSales: named(`jual:${game}:`).map(key => `jual:${game}:${key}`),
@@ -78,10 +88,18 @@ async function moveOn(table) {
 function rowsOf(table, round) {
   const rows = table.seats.flatMap(({ player }, seat) => {
     const sale = table.sale(round, player);
-    return sale ? [{ seat, name: sale.name, said: sale.said, price: sale.price, clash: false }] : [];
+    return sale ? [{ seat, name: sale.name, said: sale.said, price: sale.price, taken: sale.taken === true, clash: false }] : [];
   });
   const twins = one => rows.filter(other => other.price && other.name.toLowerCase() === one.name.toLowerCase()).length;
   return table.kind === 'dare' ? rows : rows.map(row => row.price && twins(row) > 1 ? { ...row, price: 0, clash: true } : row);
+}
+
+// Yang keliatan temen selama soalnya jalan. Hurufnya baru kebaca sama yang udah ngejawab, yang masih main cuma tau panjangnya
+function liveOf(table, player, canRead) {
+  const { round } = table, sale = table.sale(round, player), wrong = table.wrong(round, player), typing = table.typing(round, player);
+  if (sale) return { done: true, taken: sale.taken === true };
+  const typed = typing === wrong.at(-1) ? '' : typing;
+  return { done: false, wrong, length: typed.length, typed: canRead ? typed : '' };
 }
 
 const playedBy = (table, player) => table.ids.filter((_, round) => table.sale(round, player)).length;
@@ -96,7 +114,7 @@ function viewFor(table, player) {
       ...view, over, ids: me ? ids : [], mine: ids.slice(0, done).map((_, at) => table.sale(at, player)),
       openFor: me && !over && table.openedAt(done, player) ? now - table.openedAt(done, player) : 0,
       rounds: over ? rounds : [],
-      seats: seats.map((seat, at) => ({ name: seat.name, you: seat === me, played: playedBy(table, seat.player), total: playedBy(table, seat.player) === ROUNDS ? totals[at] : null })),
+      seats: seats.map((seat, at) => ({ name: seat.name, hunter: seat.hunter, you: seat === me, played: playedBy(table, seat.player), total: playedBy(table, seat.player) === ROUNDS ? totals[at] : null })),
     };
   }
   const over = isOver(table), started = game > 0 && now >= table.startsAt(round), closed = over ? ROUNDS : Math.max(0, round);
@@ -110,7 +128,7 @@ function viewFor(table, player) {
     ids: me ? ids.slice(0, started ? round + 1 : closed) : [], mine: me ? [...fair, ...current ? [current] : []] : [],
     startsIn: game && !started ? table.startsAt(round) - now : 0, openFor: started && !over ? now - table.startsAt(round) : 0,
     seats: seats.map((seat, at) => ({
-      name: seat.name, you: seat === me, host: seat === hostOf(table), gone: seat.gone === true, done: started && !over && table.sale(round, seat.player) !== null,
+      name: seat.name, hunter: seat.hunter, you: seat === me, host: seat === hostOf(table), gone: seat.gone === true, ...started && !over ? liveOf(table, seat.player, current !== null) : { done: false },
       total: rounds.flat().reduce((sum, row) => row.seat === at ? sum + row.price : sum, 0),
     })),
   };
@@ -132,14 +150,14 @@ async function claim(kind) {
     if (free) return code;
   }
 }
-const nameSpot = (player, name) => [`nama:${player}`, JSON.stringify({ name, at: Date.now() })];
+const nameSpot = (player, name, hunter) => [`nama:${player}`, JSON.stringify({ name, hunter: readHunter(hunter), at: Date.now() })];
 
 async function openRoom({ player, sent, caller }) {
   const name = readName(sent.name);
   if (!name) return null;
   if ((await spend('meja', caller, LIMITS)).over) return { busy: true };
   const code = await claim('room');
-  await redis([['HSET', spotOf(code), ...nameSpot(player, name)]]);
+  await redis([['HSET', spotOf(code), ...nameSpot(player, name, sent.hunter)]]);
   return show(code, player);
 }
 
@@ -151,7 +169,7 @@ async function openDare({ player, sent, caller }) {
   if ((await spend('meja', caller, LIMITS)).over) return { busy: true };
   const code = await claim('dare');
   const sold = sales.flatMap(({ name: answer, said, price }, round) => [`jual:1:${round}:${player}`, JSON.stringify({ ...NO_SALE, name: answer, said, price })]);
-  await redis([['HSET', spotOf(code), 'soal:1', JSON.stringify(ids), ...nameSpot(player, name), ...sold]]);
+  await redis([['HSET', spotOf(code), 'soal:1', JSON.stringify(ids), ...nameSpot(player, name, sent.hunter), ...sold]]);
   return show(code, player);
 }
 
@@ -162,14 +180,14 @@ async function sit({ table, player, sent }) {
     if (present(table).length >= MOST_SEATS[table.kind]) return { full: true };
     // Nama kembar dikasih nomor biar ga ketuker
     const twins = present(table).filter(seat => seat.name.replace(/ \d+$/, '').toLowerCase() === name.toLowerCase()).length;
-    await redis([['HSET', spotOf(table.code), ...nameSpot(player, twins ? `${name} ${twins + 1}` : name)]]);
+    await redis([['HSET', spotOf(table.code), ...nameSpot(player, twins ? `${name} ${twins + 1}` : name, sent.hunter)]]);
   }
   return show(table.code, player);
 }
 
 async function leave({ table, player }) {
   const seat = seatOf(table, player);
-  if (table.kind === 'room' && seat) await redis([['HSET', spotOf(table.code), `nama:${player}`, JSON.stringify({ name: seat.name, at: seat.at, gone: true })]]);
+  if (table.kind === 'room' && seat) await redis([['HSET', spotOf(table.code), `nama:${player}`, JSON.stringify({ name: seat.name, hunter: seat.hunter, at: seat.at, gone: true })]]);
   return {};
 }
 
@@ -188,6 +206,13 @@ async function start({ table, player, sent }) {
   return show(code, player);
 }
 
+// Ketikan yang belum dikirim, buat diliat temen. Dicatet cuma kalo soalnya masih jalan
+async function murmur({ code, game, round, typed }, player) {
+  const table = await readTable(code, true), line = readTyped(typed);
+  if (!table || line === null || !seatOf(table, player) || game !== table.game || round !== table.round || table.sale(round, player) || isDone(table, round)) return;
+  await redis([['HSET', spotOf(code), `ketik:${player}`, JSON.stringify({ at: `${game}:${round}`, typed: line })]]);
+}
+
 // Tantangan dimainin sendiri-sendiri, jadi waktunya dicatet per orang
 async function openRound({ table, player, sent }) {
   if (table.kind !== 'dare' || !seatOf(table, player) || sent.round !== playedBy(table, player) || sent.round >= ROUNDS) return null;
@@ -204,9 +229,14 @@ async function guess({ table, player, sent, caller }) {
   if (sent.game !== game || !isTurn || !openedAt || Date.now() < openedAt) return new Response(null, { status: 409 });
   const isLate = Date.now() > openedAt + LATE_MS, judge = makeJudge(caller), id = ids[round];
   const { sale: full, hint } = isLate ? await referee.settle(id, '', true) : await referee.settle(id, typed, last === true, judge.appeal);
-  if (!full) return reply({ hint }, roastAfter(judge, referee.byId[id]), judge.chores);
+  if (!full) {
+    const said = [...table.wrong(round, player), typed].slice(-MOST_WRONG);
+    if (kind === 'room') judge.chores.push(redis([['HSET', spotOf(code), `salah:${player}`, JSON.stringify({ at: `${game}:${round}`, said })]]));
+    return reply({ hint }, roastAfter(judge, referee.byId[id]), judge.chores);
+  }
   // Contoh jawabannya ditahan dulu, soalnya temennya mungkin masih mikir
-  const sale = { name: full.name, said: full.said, price: full.price, typed: full.typed };
+  const isTaken = !full.price && Date.now() >= openedAt + PLAY_MS;
+  const sale = { name: full.name, said: full.said, price: full.price, typed: full.typed, ...isTaken && { taken: true } };
   const [noted] = await redis([['HSETNX', spotOf(code), `jual:${game}:${round}:${player}`, JSON.stringify(sale)], ...pickOf(id, sale)]);
   if (!noted) return new Response(null, { status: 409 });
   return reply({ sale }, roastAfter(judge, referee.byId[id], sale), judge.chores);
@@ -230,7 +260,8 @@ export async function POST(request) {
     answer = await OPENERS[move]({ player, sent, caller });
     if (answer) return Response.json(answer, seatCookie(player));
   } else if (typeof sent?.code === 'string' && CODE.test(sent.code)) {
-    if (move === 'look') return Response.json(await show(sent.code, known, true));
+    if (move === 'type') await murmur(sent, known);
+    if (move === 'look' || move === 'type') return Response.json(await show(sent.code, known, true));
     if (!Object.hasOwn(MOVES, move)) return new Response(null, { status: 400 });
     const table = await readTable(sent.code), player = known ?? randomUUID();
     if (!table) return Response.json({ lost: true });
