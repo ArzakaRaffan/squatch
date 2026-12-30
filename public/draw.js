@@ -1,4 +1,4 @@
-// Ngundi tujuh soal. Dipake browser buat main sendiri dan server buat room, jadi di room ga ada yang tau soalnya duluan
+// Ngundi soal. Dipake browser buat main sendiri dan server buat room, jadi di room ga ada yang tau soalnya duluan
 const Draw = (() => {
   const ROUNDS = 7, OWN = 2, SAME_KIND = 2, HARD = 3;
 
@@ -23,16 +23,22 @@ const Draw = (() => {
   // Kategori lain dicampur, biar ga tujuh kali "pemain klub X" terus.
   // Soal santai (fd-, bd-, hi-, dan temennya) beda topik semua, jadi masing-masing jenis sendiri
   const kindOf = q => /^(fd|bd|hi|do|th|fo|pl|mu|pc|ob|jb|cu)-|^an-..|^fc-(detective|robot|cat|app)/.test(q.id) ? q.id : q.id.split('-')[0];
+  // Jenisnya diundi dulu, biar "film yang diawali X" ga nenggelemin yang lain
+  function drawOne(pool, seen) {
+    const fresh = freshFirst(pool, seen), unseen = fresh.filter(q => !seen.includes(q.id));
+    const kind = unseen.length && kindOf(shuffle([...new Map(unseen.map(q => [kindOf(q), q])).values()])[0]);
+    return unseen.find(q => kindOf(q) === kind) ?? fresh[0];
+  }
+  const mixOfCats = () => shuffle([...MIX, shuffle([...TURNS])[0]]);
   function drawMix(pool, seen) {
     const picked = [];
-    for (const cat of shuffle([...MIX, shuffle([...TURNS])[0]])) {
-      const fresh = freshFirst(pool.filter(q => q.cat === cat && !picked.includes(q)), seen);
-      // Jenisnya diundi dulu, biar "film yang diawali X" ga nenggelemin yang lain.
-      const unseen = fresh.filter(q => !seen.includes(q.id));
-      const kind = unseen.length && kindOf(shuffle([...new Map(unseen.map(q => [kindOf(q), q])).values()])[0]);
-      picked.push(unseen.find(q => kindOf(q) === kind) ?? fresh[0]);
-    }
+    for (const cat of mixOfCats()) picked.push(drawOne(pool.filter(q => q.cat === cat && !picked.includes(q)), seen));
     return picked.map(q => q.id);
+  }
+  // Blitz cuma satu soal, yang jawabannya bisa disebut banyak
+  function blitz(cat, pool, seen) {
+    const from = cat === 'all' ? mixOfCats()[0] : cat;
+    return drawOne(pool.filter(q => q.blitz && q.cat === from && (cat !== 'all' || q.easy)), seen).id;
   }
   function questions(cat, pool, seen) {
     if (cat === 'all') return drawMix(pool.filter(q => q.easy), seen);
@@ -54,5 +60,5 @@ const Draw = (() => {
     return order.map(q => q.id);
   }
 
-  return { ROUNDS, shuffle, questions };
+  return { ROUNDS, shuffle, questions, blitz };
 })();

@@ -1,5 +1,5 @@
 const { ROUNDS, shuffle } = Draw;
-const SECONDS = 25;
+const SECONDS = 25, BLITZ_SECONDS = 60;
 const TASTER = 'c-hotdrink';
 const DAY_MS = 86400000, FIRST_DAY = Date.UTC(2026, 11, 23);
 const PRICES = [10, 20, 40, 60, 80, 100];
@@ -63,11 +63,11 @@ function dayNumber() {
 }
 
 // Storage bisa diblok browser; game tetep jalan, cuma rekornya ga kesimpen
-const saved = { name: '', seen: [], best: {}, daily: null, streak: { count: 0, day: 0 }, still: false, spotted: PRICES.map(() => 0) };
+const saved = { name: '', seen: [], best: {}, blitz: {}, daily: null, streak: { count: 0, day: 0 }, still: false, spotted: PRICES.map(() => 0) };
 function readSaved() {
   const stored = JSON.parse(localStorage.getItem('odd-lot'));
   if (Array.isArray(stored?.seen)) saved.seen = stored.seen.map(id => String(id).split(':')[0]).filter(id => byId[id]);
-  for (const cat in CATS) if (stored?.best?.[cat] > 0) saved.best[cat] = stored.best[cat];
+  for (const list of ['best', 'blitz']) for (const cat in CATS) if (stored?.[list]?.[cat] > 0) saved[list][cat] = stored[list][cat];
   if (stored?.spotted?.length === PRICES.length && stored.spotted.every(times => times >= 0)) saved.spotted = stored.spotted;
   if (validDaily(stored?.daily)) saved.daily = stored.daily;
   saved.still = stored?.still === true;
@@ -131,18 +131,18 @@ function show(screen) {
   game.screen = screen;
   closeDial();
   for (const id of ['start', 'lobby', 'play', 'result', 'end']) $(id).hidden = id !== screen;
-  $('stage').className = table ? `${screen} party` : screen;
+  $('stage').className = `${screen}${table ? ' party' : ''}${game.blitz ? ' blitz' : ''}`;
   $('title').hidden = $('ladder').hidden = $('tour').hidden = screen !== 'start';
   moveArt('stage');
   $('brand').parentElement.hidden = screen === 'start';
   resetBrand();
-  $('frames').hidden = screen !== 'play' && screen !== 'result';
+  $('frames').hidden = game.blitz || screen !== 'play' && screen !== 'result';
   clearInterval(parade);
   scrollTo(0, 0);
   paintScore();
 }
 
-const titleNow = () => game.day ? `Daily ${game.day}` : !table ? CATS[game.cat].name : table.kind === 'room' ? `Room ${table.code}` : 'Challenge';
+const titleNow = () => game.blitz ? 'Blitz' : game.day ? `Daily ${game.day}` : !table ? CATS[game.cat].name : table.kind === 'room' ? `Room ${table.code}` : 'Challenge';
 function paintScore() {
   const { screen } = game;
   $('status').textContent = screen === 'lobby' ? '' : `${titleNow()}, ${totalOf(game.sales)} points`;
@@ -173,11 +173,21 @@ function showStart() {
   show('start');
   paintGround('all');
   paintDaily();
-  $('cats').innerHTML = Object.entries(CATS).map(([id, cat]) =>
-    `<button id="cat-${id}" data-cat="${id}"><b>${cat.name}</b>${saved.best[id] ? `<small>Best ${saved.best[id]}</small>` : ''}</button>`).join('');
+  paintModes();
   $('ladder').innerHTML = BEASTS.map((beast, i) => `<li>${shape(beast)}<b>${beast.name}</b><span>${PRICES[i]} points</span></li>`).join('');
   paintTour();
   startParade();
+}
+
+// Kategorinya sama buat dua mode, yang ganti cuma rekornya sama game yang dibuka
+let mode = 'seven';
+const FREE = { seven: 'Or as many as you like', blitz: '60 seconds, all you can' };
+function paintModes() {
+  const best = mode === 'blitz' ? saved.blitz : saved.best;
+  $('free').textContent = FREE[mode];
+  for (const button of $('modes').querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  $('cats').innerHTML = Object.entries(CATS).map(([id, cat]) =>
+    `<button id="cat-${id}" data-cat="${id}"><b>${cat.name}</b>${best[id] ? `<small>Best ${best[id]}</small>` : ''}</button>`).join('');
 }
 
 // Streak masih idup kalo Daily terakhir yang tamat itu hari ini atau kemarin
@@ -260,7 +270,7 @@ async function startDaily() {
   else openRound();
 }
 
-async function startGame(cat) {
+async function startGame(cat, isBlitz = false) {
   if (starting) return;
   starting = true;
   showLoading(true);
@@ -274,12 +284,12 @@ async function startGame(cat) {
     showLoading(false);
     starting = false;
   }
-  $('free').textContent = 'Or play as many as you like';
   leaveTable();
   markHistory();
   // Soal Daily seminggu ke depan disimpen dulu, biar ga bocor di sini
   const pool = QUESTIONS.filter(q => !today.soon.has(q.id) && q.id !== TASTER);
-  game = { screen: 'play', cat, ids: Draw.questions(cat, pool, saved.seen), sales: [], left: SECONDS };
+  game = isBlitz ? { screen: 'play', cat, blitz: true, ids: [Draw.blitz(cat, pool, saved.seen)], sales: [], shouts: [], left: BLITZ_SECONDS }
+    : { screen: 'play', cat, ids: Draw.questions(cat, pool, saved.seen), sales: [], left: SECONDS };
   openRound();
 }
 
@@ -300,6 +310,9 @@ function openRound() {
   $('guess').value = '';
   $('hint').textContent = '';
   $('burn').textContent = '';
+  $('skip').hidden = false;
+  $('skip').textContent = game.blitz ? 'Give me another question' : 'Skip this one';
+  $('haul').innerHTML = '';
   guesses++;
   Dots.show(pictureOf(q));
   $('guess').focus({ preventScroll: true });
@@ -315,12 +328,13 @@ function openRound() {
 
 function tick() {
   game.left = Math.max(0, (deadline - performance.now()) / 1000);
-  $('clock').firstElementChild.style.clipPath = `inset(0 ${100 - game.left / SECONDS * 100}% 0 0)`;
+  $('clock').firstElementChild.style.clipPath = `inset(0 ${100 - game.left / (game.blitz ? BLITZ_SECONDS : SECONDS) * 100}% 0 0)`;
   $('clock').className = game.left < 6 ? 'late' : '';
   $('seconds').textContent = Math.ceil(game.left);
   const warning = game.left > 10 ? '' : game.left > 5 ? '10 seconds left' : '5 seconds left';
   if ($('warn').textContent !== warning) $('warn').textContent = warning;
   if (game.left > 0) return;
+  if (game.blitz) return closeBlitz();
   settle($('guess').value.trim(), true);
 }
 
@@ -415,6 +429,65 @@ async function settle(typed, last = false) {
   requestAnimationFrame(() => $('bid').classList.add('shake'));
 }
 
+// Blitz: satu soal, semenit, sebanyak-banyaknya. Tiap jawaban dicek di belakang, jadi pemainnya bisa ngetik terus.
+// Isi shouts: { typed, checked, sale, hint }. Yang belum punya sale atau hint berarti masih dicek
+function shout(typed) {
+  const round = game, same = text => text.toLowerCase() === typed.toLowerCase(), before = round.shouts.find(one => same(one.typed));
+  $('guess').value = '';
+  $('hint').textContent = !before ? '' : before.hint ?? `You already said "${typed}".`;
+  if (before) return;
+  const one = { typed };
+  round.shouts.unshift(one);
+  one.checked = ask('guess', { id: round.ids[0], typed, blitz: true }).catch(failed => {
+    console.warn('Guess not checked', failed);
+    // Dilupain, biar bisa dicoba lagi
+    round.shouts.splice(round.shouts.indexOf(one), 1);
+    return { hint: `Could not check "${typed}". Look at your connection.` };
+  }).then(verdict => { if (game === round) land(one, verdict); });
+  paintHaul();
+}
+function land(one, { sale, hint }) {
+  // Ejaannya beda tapi jawabannya sama
+  const isRepeat = sale && game.sales.some(other => other.name.toLowerCase() === sale.name.toLowerCase());
+  if (!sale || isRepeat) {
+    one.hint = isRepeat ? `You already said ${sale.name}.` : hint;
+    if (!checking) $('hint').textContent = one.hint;
+    return paintHaul();
+  }
+  one.sale = sale;
+  game.sales.push({ id: game.ids[0], ...sale });
+  saved.spotted[PRICES.indexOf(sale.price)]++;
+  save();
+  $('skip').hidden = true;
+  paintScore();
+  paintHaul(one);
+  Dots.write(String(totalOf(game.sales)));
+}
+function paintHaul(landed) {
+  $('haul').innerHTML = game.shouts.filter(one => !one.hint).map(one => one.sale
+    ? `<li${one === landed ? ' class="new"' : ''}>${shape(beastOf(one.sale.price))}<b>${safe(one.sale.said)}</b><em>${one.sale.price}</em></li>`
+    : `<li class="wait"><b>${safe(one.typed)}</b><em class="busy">${BUSY_DOTS}</em></li>`).join('');
+}
+// Waktunya abis. Yang udah kekirim tetep ditunggu, baru contoh jawabannya diminta
+async function closeBlitz() {
+  const round = game, typed = $('guess').value.trim();
+  clearInterval(ticker);
+  if (typed) shout(typed);
+  checking = true;
+  $('skip').hidden = true;
+  busyLine('Counting the last ones');
+  await Promise.all(round.shouts.map(one => one.checked));
+  const { sale: { samples, more } } = await ask('guess', { id: round.ids[0], typed: '', last: true, blitz: true }).catch(failed => {
+    console.warn('No sample answers', failed);
+    return { sale: NO_SALE };
+  });
+  if (game !== round) return;
+  checking = false;
+  const isSaid = name => round.sales.some(sale => sale.name === name), missed = samples.filter(one => !isSaid(one.name));
+  Object.assign(round, { shouts: [], missed, more: Math.max(0, more - (round.sales.length - (samples.length - missed.length))) });
+  finish();
+}
+
 // Soal ini udah dijawab dari tab lain, jadi catatan servernya yang dipake
 async function leaveTaken() {
   await syncDaily(true).catch(failed => console.warn('Daily not synced', failed));
@@ -481,35 +554,42 @@ function finish() {
     game.record = `Daily ${game.day}. ${inARow(streakNow())} New one at midnight.`;
     return showEnd();
   }
-  const total = totalOf(game.sales), old = saved.best[game.cat] || 0;
-  saved.best[game.cat] = Math.max(total, old);
+  const best = game.blitz ? saved.blitz : saved.best, total = totalOf(game.sales), old = best[game.cat] || 0;
+  best[game.cat] = Math.max(total, old);
   save();
   game.record = total > old ? 'That is your best in this category.' : `Your best in this category is ${old}.`;
   showEnd();
 }
 
 // Contoh jawabannya dipilihin wasit, baru dikirim abis soalnya kejawab
+const samplesOf = (samples, name) => `<ol class="samples">${samples.map(one => `<li${one.name === name ? ' class="yours"' : ''}>${shape(beastOf(one.price))}<b>${safe(one.name)}</b><em>${one.price}</em></li>`).join('')}</ol>`;
+const moreOf = more => more ? `<p>And ${more.toLocaleString('en')} more out there.</p>` : '';
 function listAnswers({ name, samples = [], more, roast }, rows = '') {
-  const listed = samples.map(one => `<li${one.name === name ? ' class="yours"' : ''}>${shape(beastOf(one.price))}<b>${safe(one.name)}</b><em>${one.price}</em></li>`);
-  return `${roast ? `<p class="burn">${safe(roast)}</p>` : ''}${rows && `<ol class="board">${rows}</ol>`}<ol class="samples">${listed.join('')}</ol>${more ? `<p>And ${more.toLocaleString('en')} more out there.</p>` : ''}`;
+  return `${roast ? `<p class="burn">${safe(roast)}</p>` : ''}${rows && `<ol class="board">${rows}</ol>`}${samplesOf(samples, name)}${moreOf(more)}`;
 }
+const byPrice = (a, b) => b.price - a.price;
+function blitzList({ ids, sales, missed, more }) {
+  const best = Math.max(0, ...sales.map(sale => sale.price));
+  return `<li><details open><summary>${shape(beastOf(best))}<b>${safe(byId[ids[0]].q)}</b><b>${totalOf(sales)}</b></summary><div>${samplesOf([...sales].sort(byPrice))}${missed.length ? `<p>You left these out there</p>${samplesOf(missed)}` : ''}${moreOf(more)}</div></details></li>`;
+}
+const blitzHeadline = ({ sales }) => sales.length ? `${sales.length} ${sales.length === 1 ? 'answer' : 'answers'}, ${totalOf(sales)} points.` : 'Not one answer. Just trees.';
 
 function showEnd() {
-  const total = totalOf(game.sales), average = total / ROUNDS;
+  const total = totalOf(game.sales), average = total / (game.blitz ? game.sales.length : ROUNDS);
   const rung = PRICES.reduce((near, price, i) => Math.abs(price - average) < Math.abs(PRICES[near] - average) ? i : near, 0);
   const beast = total ? BEASTS[rung] : NOTHING;
   show('end');
   paintGround(game.cat);
-  $('total').textContent = total ? `${total} points. You are ${/^[AO]/.test(beast.name) ? 'an' : 'a'} ${beast.name}.` : 'No points. Just trees.';
-  $('best').textContent = `${game.record} Open a question to see what else counted.`;
+  $('total').textContent = game.blitz ? blitzHeadline(game) : total ? `${total} points. You are ${/^[AO]/.test(beast.name) ? 'an' : 'a'} ${beast.name}.` : 'No points. Just trees.';
+  $('best').textContent = game.blitz ? game.record : `${game.record} Open a question to see what else counted.`;
   $('again').textContent = !game.day ? 'Play again' : canShare() ? 'Share result' : 'Copy result';
   $('change').textContent = game.day ? 'Play unlimited' : 'Change category';
   // Tantangan butuh tujuh jawaban yang udah disegel server
-  $('dare').hidden = Boolean(table) || !game.sales.every(sale => sale.seal);
+  $('dare').hidden = Boolean(table) || game.blitz || !game.sales.every(sale => sale.seal);
   $('ranks').innerHTML = '';
   if (table) paintRanks(table.view);
   $('copied').textContent = '';
-  $('catalogue').innerHTML = game.sales.map((sale, i) =>
+  $('catalogue').innerHTML = game.blitz ? blitzList(game) : game.sales.map((sale, i) =>
     `<li style="animation-delay:${i * 70}ms"><details><summary>${shape(beastOf(sale.price))}<b>${safe(sale.said || sale.name)}</b><b>${sale.price}</b><span>${safe(byId[sale.id].q)}</span></summary><div>${listAnswers(sale, table ? rowsFor(table.view, i) : '')}</div></details></li>`).join('');
   $('total').focus({ preventScroll: true });
   document.fonts.load('100px Limelight').then(() => {
@@ -739,7 +819,7 @@ function paintLobby(view) {
 }
 
 function rowsFor(view, round) {
-  const rows = [...view.rounds[round] ?? []].sort((a, b) => b.price - a.price);
+  const rows = [...view.rounds[round] ?? []].sort(byPrice);
   return rows.map(({ seat, name, said, price, clash }) => {
     const twins = rows.filter(other => clash && other.seat !== seat && other.name.toLowerCase() === name.toLowerCase()).map(other => nameOf(view.seats[other.seat]));
     return `<li class="${view.seats[seat].you ? 'you' : ''}${clash ? ' clash' : ''}"><b>${safe(view.seats[seat].name)}</b><em>${price}</em><span>${safe(clash ? `${name}, same as ${listed(twins)}` : said)}</span></li>`;
@@ -923,7 +1003,12 @@ for (const [list, light] of [['beasts', lightBeast], ['fields', lightField]])
     });
 
 const catUnder = e => e.target.closest('button')?.dataset.cat;
-$('cats').addEventListener('click', e => { if (catUnder(e)) startGame(catUnder(e)); });
+$('cats').addEventListener('click', e => { if (catUnder(e)) startGame(catUnder(e), mode === 'blitz'); });
+$('modes').addEventListener('click', e => {
+  if (!e.target.dataset.mode) return;
+  ({ mode } = e.target.dataset);
+  paintModes();
+});
 for (const kind of ['pointerover', 'focusin'])
   $('cats').addEventListener(kind, e => {
     if (!catUnder(e) || e.pointerType === 'touch') return;
@@ -934,9 +1019,17 @@ $('cats').addEventListener('pointerleave', startParade);
 $('bid').addEventListener('submit', e => {
   e.preventDefault();
   const typed = $('guess').value.trim();
-  if (typed && !checking) settle(typed);
+  if (!typed || checking) return;
+  if (game.blitz) shout(typed);
+  else settle(typed);
 });
-$('skip').addEventListener('click', () => { if (!checking) settle('', true); });
+// Mencet Submit di HP jangan sampe nutup keyboard, di Blitz jawabannya beruntun
+$('bid').addEventListener('mousedown', e => { if (game.blitz && e.target !== $('guess')) e.preventDefault(); });
+$('skip').addEventListener('click', () => {
+  if (checking) return;
+  if (game.blitz) startGame(game.cat, true);
+  else settle('', true);
+});
 $('next').addEventListener('click', () => game.sales.length === ROUNDS ? finish() : openRound());
 // Yang dibagiin cuma skornya, jawabannya ga ikut biar ga jadi spoiler. Di HP pake lembar share bawaan
 const canShare = () => Boolean(navigator.share) && matchMedia('(pointer: coarse)').matches;
@@ -970,7 +1063,7 @@ $('invite').addEventListener('click', invite);
 $('dare').addEventListener('click', () => showDoor('dare'));
 $('daily').addEventListener('click', startDaily);
 $('later').addEventListener('click', startDaily);
-$('again').addEventListener('click', () => table ? afterTable() : game.day ? copyResult() : startGame(game.cat));
+$('again').addEventListener('click', () => table ? afterTable() : game.day ? copyResult() : startGame(game.cat, game.blitz));
 $('change').addEventListener('click', goHome);
 addEventListener('popstate', () => { if (game.screen !== 'start') goHome(); });
 // Keluar di tengah game butuh dua ketukan, biar ga kepencet
@@ -997,7 +1090,8 @@ addEventListener('storage', e => {
 // Enter yang ditahan jangan mencet tombol berkali-kali
 addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
 // Halaman bisa ke-reload pas ada versi baru, jadi game yang lagi jalan dilanjutin
-window.claude?.hot?.snapshot(() => game);
+// Blitz yang belum abis masih nungguin jawaban, jadi ga bisa disimpen
+window.claude?.hot?.snapshot(() => game.blitz && game.screen === 'play' ? null : game);
 function boot(previous) {
   if (previous?.ids?.every(id => byId[id])) game = previous;
   if (game.screen === 'start') return showStart();

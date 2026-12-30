@@ -3,10 +3,13 @@ import { pickOf, readTyped, receive, redis, referee, reply, sealOf } from './_sh
 import { makeJudge } from './_judge.mjs';
 import { roastAfter } from './_roast.mjs';
 
+// Di Blitz orang bisa ngirim puluhan jawaban semenit
+const PER_MINUTE = 240;
+
 export async function POST(request) {
-  const { refusal, caller, sent } = await receive(request);
+  const { refusal, caller, sent } = await receive(request, PER_MINUTE);
   if (refusal) return refusal;
-  const { id, last } = sent ?? {};
+  const { id, last, blitz } = sent ?? {};
   if (!Object.hasOwn(referee.byId, id)) return new Response(null, { status: 400 });
   // Jangan sampe soal Daily bisa dicoba dulu di sini
   if (referee.isSoon(id)) return new Response(null, { status: 403 });
@@ -18,8 +21,13 @@ export async function POST(request) {
   const typed = readTyped(sent.typed);
   if (typed === null) return new Response(null, { status: 400 });
   const judge = makeJudge(caller), verdict = await referee.settle(id, typed, last === true, judge.appeal);
-  if (verdict.sale) verdict.sale.seal = sealOf(id, verdict.sale);
   const picks = pickOf(id, verdict.sale);
   if (picks.length) judge.chores.push(redis(picks).catch(failed => console.warn('Answer not counted', failed.message)));
+  if (blitz === true) {
+    // Soalnya masih jalan, jadi contoh jawabannya ditahan sampe permintaan terakhir. Ledekannya ga sempet kebaca, ga usah dibikin
+    if (verdict.sale && last !== true) verdict.sale = { name: verdict.sale.name, said: verdict.sale.said, price: verdict.sale.price };
+    return reply(verdict, null, judge.chores);
+  }
+  if (verdict.sale) verdict.sale.seal = sealOf(id, verdict.sale);
   return reply(verdict, roastAfter(judge, referee.byId[id], verdict.sale), judge.chores);
 }

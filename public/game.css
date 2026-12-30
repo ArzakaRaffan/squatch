@@ -70,7 +70,10 @@ button:disabled{opacity:.55;cursor:default}
 #daily{min-height:64px;padding:14px 34px;font:400 23px/1.2 var(--show)}
 #deal{margin-top:16px;max-width:34ch}
 #friends{padding:8px 0;margin-top:6px}
-#free{padding-bottom:8px}
+#modes{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 14px}
+#modes div{display:flex;gap:18px}
+#modes button{min-height:36px;padding:2px 0;background:none;color:var(--ink);font:400 21px/1.2 var(--show);opacity:.72}
+#modes button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
 #cats button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:5px 2px;border-top:1px solid var(--hair);background:none;color:var(--ink);text-align:left}
 #cats button:last-child{border-bottom:1px solid var(--hair)}
 #cats b,#beasts b,#fields b{font:400 21px/1.2 var(--show);transition:transform .35s var(--glide)}
@@ -91,6 +94,19 @@ button:disabled{opacity:.55;cursor:default}
 #frames .wait{opacity:.6}
 #frames .new{animation:show .5s .3s backwards}
 .beast{display:block;background:currentColor;-webkit-mask:var(--shape) center/contain no-repeat;mask:var(--shape) center/contain no-repeat}
+
+/* Blitz: jawaban yang baru masuk ada di atas */
+#haul{list-style:none;margin-top:8px}
+#haul:empty{display:none}
+#haul li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:0 14px;align-items:center;min-height:42px;padding:5px 2px;border-top:1px solid var(--hair)}
+#haul li:nth-child(n+8){display:none}
+#haul i.beast{height:26px}
+#haul b{font:400 20px/1.25 var(--show);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#haul em{font:400 20px/1 var(--show);font-variant-numeric:tabular-nums}
+#haul .wait{opacity:.72}
+#haul .wait b{grid-column:2}
+#haul .new{animation:show .35s}
+#stage.blitz>#play{align-self:start}
 
 /* Main bareng: daftar pemain, jawaban tiap soal, dan klasemen akhir */
 #welcome:focus{outline:0}
@@ -236,6 +252,15 @@ h1{grid-row:auto;font-size:17.6vw}
 #stage.play #art,#stage.end #art{height:20vh}
 #stage.result #art{height:31vh}
 #stage.lobby #art,#stage.result.party #art{height:15vh}
+/* Keyboard HP makan separo layar, jadi gambarnya ngalah biar jawabannya tetep keliatan. Skornya udah ada di atas */
+#stage.play.blitz #art{display:none}
+#modes button{min-height:44px}
+.blitz #time{margin-bottom:10px}
+.blitz #question{font-size:clamp(23px,6.6vw,30px)}
+.blitz #bid{margin-top:12px}
+.blitz #hint{margin-top:8px}
+#haul{margin-top:4px}
+#haul li{min-height:38px}
 #stage.party>#art{position:relative;top:0}
 #stage>section,#pitch{order:2;grid-row:auto;padding-top:0}
 #menu{order:3;grid-row:auto;padding-top:14px}

@@ -31,7 +31,7 @@
 <section id="start"><div id="pitch"><h2>Everyone says pigeon.</h2>
 <p class="lead">Seven questions, 25 seconds each, loads of right answers. The rarer yours is, the rarer the creature you spot.</p>
 <div id="today"><button id="daily"></button><p id="deal" role="status"></p><button id="friends" class="plain" hidden>Play with friends</button></div></div>
-<div id="menu"><p id="free" role="status">Or play as many as you like</p><div id="cats"></div></div></section>
+<div id="menu"><div id="modes"><p id="free" role="status"></p><div role="group" aria-label="Kind of game"><button data-mode="seven">Seven</button><button data-mode="blitz">Blitz</button></div></div><div id="cats"></div></div></section>
 <p id="loading" class="busy" role="status" hidden></p>
 <section id="lobby" hidden><h2 id="welcome" tabindex="-1" aria-level="1"></h2><p class="lead" id="terms"></p>
 <form id="sign"><input id="nick" aria-label="Your name" placeholder="Your name" enterkeyhint="go" autocomplete="nickname" spellcheck="false" maxlength="16"><button id="enter"></button></form>
@@ -40,7 +40,7 @@
 <div class="row"><button id="begin">Start</button><button id="invite"></button></div><p id="notice" role="status"></p></section>
 <section id="play" hidden><div id="time" aria-hidden="true"><div id="clock"><i></i></div><span id="seconds"></span></div><h2 id="question" aria-level="1"></h2><p id="note"></p>
 <form id="bid"><input id="guess" aria-label="Your answer" aria-describedby="question note" placeholder="Your answer" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
-<p id="hint" role="status"></p><p id="warn" class="heard" role="status"></p><button type="button" id="skip">Skip this one</button><p id="burn" class="burn" role="status"></p></section>
+<p id="hint" role="status"></p><p id="warn" class="heard" role="status"></p><button type="button" id="skip"></button><ol id="haul" aria-label="Your answers"></ol><p id="burn" class="burn" role="status"></p></section>
 <section id="result" hidden><div aria-live="polite"><h2 id="answer" aria-level="1"></h2><p id="fixed"></p><p class="show" id="beast"></p><p class="show" id="price"></p><p id="quip"></p></div><div id="round" hidden><ol id="rows" class="board" aria-label="What everyone said"></ol><p id="pace"></p></div><button id="next">Next question</button></section>
 <section id="end" hidden><h2 id="total" tabindex="-1" aria-level="1"></h2><p id="best"></p><div class="row"><button id="again">Play again</button><button id="dare" class="plain" hidden>Challenge a friend</button><button id="change" class="plain">Change category</button></div><p id="copied" role="status"></p><ol id="ranks" class="board" aria-label="Final scores"></ol><ol id="catalogue"></ol></section></div>
 <ol id="ladder" aria-label="Creatures, from common to rare"></ol>

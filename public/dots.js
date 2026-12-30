@@ -103,6 +103,8 @@ const Dots = (() => {
   function sample(box, paint, realColor, glow) {
     const step = Math.max(3.6, Math.sqrt(box.width * box.height / MOST_DOTS));
     const w = Math.floor(box.width / step * 2), h = Math.floor(box.height / step * 2);
+    // Tempat gambarnya lagi disembunyiin
+    if (!w || !h) return [];
     const small = document.createElement('canvas');
     small.width = w; small.height = h;
     const brush = small.getContext('2d', { willReadFrequently: true });
