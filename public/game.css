@@ -28,6 +28,7 @@ header{position:relative;z-index:2;grid-row:1;display:flex;justify-content:space
 #brand{min-height:44px;padding:0;background:none;color:var(--ink);font:400 26px/1 var(--show);text-transform:uppercase;white-space:nowrap;flex:none}
 #brand.sure{font:500 17px/1 Jost,Verdana,sans-serif;text-transform:none}
 #status{text-align:right}
+#status b{font-weight:400}
 
 #stage{grid-row:2;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0 clamp(20px,4vw,64px);align-items:center}
 #stage>section{grid-column:1;grid-row:1;position:relative;z-index:2}
@@ -105,7 +106,18 @@ button:disabled{opacity:.55;cursor:default}
 #haul em{font:400 20px/1 var(--show);font-variant-numeric:tabular-nums}
 #haul .wait{opacity:.72}
 #haul .wait b{grid-column:2}
-#haul .new{animation:show .35s}
+#haul li{animation:rise .32s var(--glide) backwards}
+#haul .sold i{animation:land .4s var(--glide)}
+#haul .sold em{animation:reveal .4s var(--glide)}
+#haul .rare{animation:foil 1.2s}
+#haul .no{animation:shake .35s;opacity:.6}
+#haul .no b{grid-column:2;text-decoration:line-through;text-decoration-thickness:2px}
+#bid{transition:opacity .3s}
+#bid.shut{opacity:.35}
+.tally b{display:inline-block;font:400 24px/1 var(--show);font-variant-numeric:tabular-nums}
+.blitz .late+#seconds,.party .late+#seconds{animation:beat 1s infinite}
+.blitz #total{animation:reveal .8s var(--glide) backwards}
+.blitz #catalogue .samples li{animation:rise .45s calc(var(--i)*55ms + .3s) var(--glide) backwards}
 #stage.blitz>#play{align-self:start}
 
 /* Main bareng: daftar pemain, jawaban tiap soal, dan klasemen akhir */
@@ -124,7 +136,21 @@ select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink)
 .board .gone{opacity:.6}
 .board .clash span,.board .clash em{color:color-mix(in srgb,var(--late) 74%,var(--ink));font-weight:500}
 #round{margin-top:18px}
-#rows li{animation:rise .5s var(--glide) backwards}
+#crew li{animation:rise .5s calc(var(--turn)*90ms) var(--glide) backwards}
+#rows .wait span{opacity:.72}
+/* Jawabannya kebuka dari yang paling murah, yang kembar geter paling akhir */
+#rows .open span,#rows .open em{animation:reveal .5s calc(var(--turn)*.22s) var(--glide) backwards}
+#rows .clash{animation:shake .4s calc(var(--all)*.22s + .3s)}
+#price.bust{animation:shake .4s}
+#fuse{margin-top:16px}
+.still #fuse{display:none}
+/* Juaranya paling akhir */
+#ranks li{padding:9px 12px;animation:rise .5s calc(var(--turn)*.2s + .2s) var(--glide) backwards}
+#ranks .first{background:var(--ink);color:var(--on)}
+.party #total{animation:reveal .8s calc(var(--all)*.2s + .3s) var(--glide) backwards}
+#lobby>*{animation:rise .5s var(--glide) backwards}
+#lobby>p{animation-delay:.12s}#lobby>form{animation-delay:.2s}#lobby>#knock{animation-delay:.28s}
+#welcome span{display:inline-block;animation:reveal .8s var(--glide) backwards}
 #pace{margin-top:14px;font-weight:500}
 #ranks{margin-top:26px}
 .party #beast{font-size:clamp(40px,5vw,76px);margin:6px 0 8px}
@@ -132,8 +158,8 @@ select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink)
 
 /* Satu detik satu titik, padam dari kanan */
 #time{display:grid;grid-template-columns:minmax(0,1fr) 2ch;gap:20px;align-items:center;margin-bottom:clamp(14px,3.6vh,36px);font:400 30px/1 var(--show);font-variant-numeric:tabular-nums;text-align:right}
-#clock{position:relative;height:14px;--bulb:radial-gradient(circle,var(--lamp) 4.4px,transparent 5px) 0 0/4% 100%;--lamp:var(--hair);background:var(--bulb)}
-#clock i{--lamp:var(--ink);position:absolute;inset:0;background:radial-gradient(circle,var(--lamp) 4.4px,transparent 5px) 0 0/4% 100%}
+#clock,#fuse{position:relative;height:14px;--bulb:radial-gradient(circle,var(--lamp) 4.4px,transparent 5px) 0 0/4% 100%;--lamp:var(--hair);background:var(--bulb)}
+#clock i,#fuse i{--lamp:var(--ink);position:absolute;inset:0;background:radial-gradient(circle,var(--lamp) 4.4px,transparent 5px) 0 0/4% 100%}
 #clock.late i{--lamp:var(--late)}
 #clock.late+#seconds{color:var(--late)}
 #question{font-size:clamp(30px,3.9vw,58px)}
@@ -225,6 +251,8 @@ input::placeholder{color:inherit;opacity:.7}
 @keyframes reveal{from{clip-path:inset(-10% 100% -20% 0);transform:translateX(-.18em)}to{clip-path:inset(-10% -10% -20% 0)}}
 @keyframes rise{from{opacity:0;transform:translateY(.5em)}}
 @keyframes show{from{opacity:0}}
+@keyframes foil{0%,50%{background:var(--ink);color:var(--on)}}
+@keyframes beat{0%{transform:scale(1.16)}35%{transform:none}}
 @keyframes blink{50%{opacity:.2}}
 @keyframes dip{40%{opacity:.35}}
 @keyframes shake{20%{transform:translateX(-8px)}45%{transform:translateX(6px)}70%{transform:translateX(-4px)}}
