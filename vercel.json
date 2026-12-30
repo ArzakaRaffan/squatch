@@ -1,5 +1,6 @@
 {
   "outputDirectory": "public",
+  "regions": ["sin1"],
   "functions": {
     "api/watch.mjs": { "includeFiles": "{questions.js,draw.js,daily.js,match.js,rules.js,roasts.json,dictionary.txt,packs/**}", "maxDuration": 60, "supportsCancellation": true },
     "api/*.mjs": { "includeFiles": "{questions.js,draw.js,daily.js,match.js,rules.js,roasts.json,dictionary.txt,packs/**}", "maxDuration": 15 }
