@@ -41,15 +41,16 @@ export function makeReferee({ QUESTIONS, COUNTRY_NAMES, DAILY, Match, words, rea
   }
 
   // Yang langka duluan. Jawaban pemain selalu ikut, yang dilolosin juri juga
-  function saleOf(q, answer, typed) {
-    const samples = q.names.flatMap((names, tier) => names.filter((name, i) => i < SAMPLES[tier] || name === answer?.name).map(name => ({ name, price: PRICES[tier] })));
-    if (answer && !samples.some(one => one.name === answer.name)) samples.push({ name: answer.name, price: PRICES[answer.tier] });
+  function samplesFor(q, name, price) {
+    const samples = q.names.flatMap((names, tier) => names.filter((one, i) => i < SAMPLES[tier] || one === name).map(one => ({ name: one, price: PRICES[tier] })));
+    if (price && !samples.some(one => one.name === name)) samples.push({ name, price });
     samples.sort((a, b) => a.price - b.price).reverse();
-    return {
-      name: answer ? answer.name : 'No answer', said: answer ? Match.saidAs(q, answer, typed) : 'No answer', price: answer ? PRICES[answer.tier] : 0, typed,
-      samples, more: Math.max(0, q.names.flat().length - samples.length),
-    };
+    return { samples, more: Math.max(0, q.names.flat().length - samples.length) };
   }
+  const saleOf = (q, answer, typed) => ({
+    name: answer ? answer.name : 'No answer', said: answer ? Match.saidAs(q, answer, typed) : 'No answer', price: answer ? PRICES[answer.tier] : 0, typed,
+    ...samplesFor(q, answer?.name, answer ? PRICES[answer.tier] : 0),
+  });
 
   // appeal: juri AI, ditanya kalo jawabannya ga ada di daftar. last: ga ada kesempatan lagi, entah waktunya abis atau dilewatin
   async function settle(id, typed, last, appeal) {
@@ -64,6 +65,9 @@ export function makeReferee({ QUESTIONS, COUNTRY_NAMES, DAILY, Match, words, rea
     return { hint: verdict.hint };
   }
 
+  // Contoh jawaban buat jawaban yang udah dinilai sebelumnya
+  const review = async (id, { name, price }) => samplesFor(await load(id), name, price);
+
   // Tanggal tiap negara beda, dari UTC-12 sampe UTC+14
   const dayAt = hours => Math.floor((Date.now() + hours * HOUR_MS - FIRST_DAY) / DAY_MS) + 1;
   const isOpen = day => Number.isInteger(day) && day >= Math.max(1, dayAt(-12)) && day <= Math.max(1, dayAt(14));
@@ -77,5 +81,5 @@ export function makeReferee({ QUESTIONS, COUNTRY_NAMES, DAILY, Match, words, rea
   }
   const soonIds = () => idsUntil(DAYS_AHEAD + SPARE_DAYS), isSoon = id => idsUntil(DAYS_AHEAD).includes(id);
 
-  return { byId, load, settle, isOpen, dailyIds, soonIds, isSoon, ROUNDS };
+  return { byId, load, settle, review, isOpen, dailyIds, soonIds, isSoon, ROUNDS };
 }

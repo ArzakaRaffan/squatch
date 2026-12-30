@@ -69,6 +69,7 @@ button:disabled{opacity:.55;cursor:default}
 
 #daily{min-height:64px;padding:14px 34px;font:400 23px/1.2 var(--show)}
 #deal{margin-top:16px;max-width:34ch}
+#friends{padding:8px 0;margin-top:6px}
 #free{padding-bottom:8px}
 #cats button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:5px 2px;border-top:1px solid var(--hair);background:none;color:var(--ink);text-align:left}
 #cats button:last-child{border-bottom:1px solid var(--hair)}
@@ -90,6 +91,28 @@ button:disabled{opacity:.55;cursor:default}
 #frames .wait{opacity:.6}
 #frames .new{animation:show .5s .3s backwards}
 .beast{display:block;background:currentColor;-webkit-mask:var(--shape) center/contain no-repeat;mask:var(--shape) center/contain no-repeat}
+
+/* Main bareng: daftar pemain, jawaban tiap soal, dan klasemen akhir */
+#welcome:focus{outline:0}
+#knock{margin-top:14px}
+#notice:empty,#pace:empty,.board:empty{display:none}
+#notice{margin-top:14px;overflow-wrap:anywhere}
+#topics{display:flex;align-items:center;gap:16px;margin-top:20px}
+select{min-height:48px;padding:0 6px;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:var(--on);color:inherit;font:400 21px/1.2 var(--show)}
+.board{list-style:none;border-bottom:1px solid var(--hair)}
+.board li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;align-items:baseline;padding:9px 2px;border-top:1px solid var(--hair)}
+.board b{font:400 21px/1.3 var(--show);overflow-wrap:anywhere}
+.board em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right}
+.board span{grid-column:1/-1;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.board .you b::after{content:" (you)";font:400 17px/1 Jost,Verdana,sans-serif}
+.board .gone{opacity:.6}
+.board .clash span,.board .clash em{color:color-mix(in srgb,var(--late) 74%,var(--ink));font-weight:500}
+#round{margin-top:18px}
+#rows li{animation:rise .5s var(--glide) backwards}
+#pace{margin-top:14px;font-weight:500}
+#ranks{margin-top:26px}
+.party #beast{font-size:clamp(40px,5vw,76px);margin:6px 0 8px}
+.party #quip{min-height:0;font-size:20px}
 
 /* Satu detik satu titik, padam dari kanan */
 #time{display:grid;grid-template-columns:minmax(0,1fr) 2ch;gap:20px;align-items:center;margin-bottom:clamp(14px,3.6vh,36px);font:400 30px/1 var(--show);font-variant-numeric:tabular-nums;text-align:right}
@@ -124,12 +147,13 @@ input::placeholder{color:inherit;opacity:.7}
 #burn{min-height:1.4em;font-size:20px}
 #next{margin-top:clamp(20px,4vh,38px)}
 
-#end{align-self:start}
-#stage.end>#art{position:sticky;top:12vh;align-self:start}
+#end,.party>#result,#lobby{align-self:start}
+#stage.end>#art,#stage.party>#art{position:sticky;top:12vh;align-self:start}
 #total{font-size:clamp(32px,4.2vw,60px);margin-bottom:12px}
 #copied{margin-top:12px;overflow-wrap:anywhere;white-space:pre-line}
 #copied:empty,#chain:empty{display:none}
-.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.row{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:22px}
+.row .plain{padding-left:0;padding-right:0}
 #catalogue{margin-top:28px;border-bottom:1px solid var(--hair);list-style:none}
 #catalogue>li{animation:rise .6s var(--glide) backwards}
 #catalogue summary{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:0 16px;align-items:center;padding:12px 0;border-top:1px solid var(--hair);font:400 21px/1.3 var(--show);cursor:pointer;list-style:none}
@@ -139,11 +163,12 @@ input::placeholder{color:inherit;opacity:.7}
 #catalogue summary span{grid-column:2/-1;font:400 17px/1.4 Jost,Verdana,sans-serif}
 #catalogue div{padding:2px 0 24px 56px}
 #catalogue ol{list-style:none}
-#catalogue ol li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:7px 12px}
-#catalogue ol li+li{border-top:1px solid var(--hair)}
-#catalogue ol i{height:24px}
-#catalogue ol b{font-weight:400;overflow-wrap:anywhere}
-#catalogue ol em{font-style:normal;font-variant-numeric:tabular-nums}
+#catalogue .board{margin:0 12px 18px}
+#catalogue .samples li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:7px 12px}
+#catalogue .samples li+li{border-top:1px solid var(--hair)}
+#catalogue .samples i{height:24px}
+#catalogue .samples b{font-weight:400;overflow-wrap:anywhere}
+#catalogue .samples em{font-style:normal;font-variant-numeric:tabular-nums}
 #catalogue ol .yours{background:var(--ink);color:var(--on)}
 #catalogue ol .yours b,#catalogue ol .yours em{font-weight:600}
 #catalogue div p{padding:12px 12px 0}
@@ -210,6 +235,8 @@ h1{grid-row:auto;font-size:17.6vw}
 #stage.start>#art{height:33vh;margin-top:-7vw}
 #stage.play #art,#stage.end #art{height:20vh}
 #stage.result #art{height:31vh}
+#stage.lobby #art,#stage.result.party #art{height:15vh}
+#stage.party>#art{position:relative;top:0}
 #stage>section,#pitch{order:2;grid-row:auto;padding-top:0}
 #menu{order:3;grid-row:auto;padding-top:14px}
 .rays::before{inset:0 -8%}

@@ -1,4 +1,5 @@
-const ROUNDS = 7, SECONDS = 25, OWN = 2, SAME_KIND = 2, HARD = 3;
+const { ROUNDS, shuffle } = Draw;
+const SECONDS = 25;
 const TASTER = 'c-hotdrink';
 const DAY_MS = 86400000, FIRST_DAY = Date.UTC(2026, 11, 23);
 const PRICES = [10, 20, 40, 60, 80, 100];
@@ -62,7 +63,7 @@ function dayNumber() {
 }
 
 // Storage bisa diblok browser; game tetep jalan, cuma rekornya ga kesimpen
-const saved = { seen: [], best: {}, daily: null, streak: { count: 0, day: 0 }, still: false, spotted: PRICES.map(() => 0) };
+const saved = { name: '', seen: [], best: {}, daily: null, streak: { count: 0, day: 0 }, still: false, spotted: PRICES.map(() => 0) };
 function readSaved() {
   const stored = JSON.parse(localStorage.getItem('odd-lot'));
   if (Array.isArray(stored?.seen)) saved.seen = stored.seen.map(id => String(id).split(':')[0]).filter(id => byId[id]);
@@ -70,6 +71,7 @@ function readSaved() {
   if (stored?.spotted?.length === PRICES.length && stored.spotted.every(times => times >= 0)) saved.spotted = stored.spotted;
   if (validDaily(stored?.daily)) saved.daily = stored.daily;
   saved.still = stored?.still === true;
+  if (typeof stored?.name === 'string') saved.name = stored.name;
   if (stored?.streak?.count > 0 && stored.streak.day > 0) saved.streak = stored.streak;
   // Daily yang udah tamat sebelum ada streak tetep keitung hari pertama
   else if (saved.daily?.sales.length === ROUNDS) saved.streak = { count: 1, day: saved.daily.day };
@@ -85,58 +87,6 @@ function save() {
 
 let game = { screen: 'start', cat: 'all', ids: [], sales: [], left: SECONDS };
 let deadline = 0, refund = 0, ticker = 0, counter = 0, parade = 0, leaving = 0, starting = false, checking = false, ground = 'all', place = 'stage';
-
-function shuffle(list) {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
-
-// Yang belum pernah keluar didahuluin. Kalo udah abis, tujuh yang terakhir diistirahatin dan sisanya diacak.
-function freshFirst(pool) {
-  const unseen = shuffle(pool.filter(q => !saved.seen.includes(q.id)));
-  const old = pool.filter(q => saved.seen.includes(q.id)).sort((a, b) => saved.seen.lastIndexOf(a.id) - saved.seen.lastIndexOf(b.id));
-  const resting = old.splice(Math.max(0, old.length - ROUNDS));
-  return [...unseen, ...shuffle(old), ...resting];
-}
-
-// Everything sama kayak Daily: cuma soal yang bisa dijawab siapa aja, satu slot giliran sejarah atau olahraga.
-const MIX = ['general', 'general', 'words', 'culture', 'geography', 'music'], TURNS = ['history', 'history', 'football', 'basketball'];
-// Kategori lain dicampur, biar ga tujuh kali "pemain klub X" terus.
-// Soal santai (fd-, bd-, hi-, dan temennya) beda topik semua, jadi masing-masing jenis sendiri
-const kindOf = q => /^(fd|bd|hi|do|th|fo|pl|mu|pc|ob|jb|cu)-|^an-..|^fc-(detective|robot|cat|app)/.test(q.id) ? q.id : q.id.split('-')[0];
-function drawMix(pool) {
-  const picked = [];
-  for (const cat of shuffle([...MIX, shuffle([...TURNS])[0]])) {
-    const fresh = freshFirst(pool.filter(q => q.cat === cat && !picked.includes(q)));
-    // Jenisnya diundi dulu, biar "film yang diawali X" ga nenggelemin yang lain.
-    const unseen = fresh.filter(q => !saved.seen.includes(q.id));
-    const kind = unseen.length && kindOf(shuffle([...new Map(unseen.map(q => [kindOf(q), q])).values()])[0]);
-    picked.push(unseen.find(q => kindOf(q) === kind) ?? fresh[0]);
-  }
-  return picked.map(q => q.id);
-}
-function drawQuestions(cat, pool) {
-  if (cat === 'all') return drawMix(pool.filter(q => q.easy));
-  const fresh = freshFirst(pool.filter(q => q.cat === cat));
-  const unseen = fresh.filter(q => !saved.seen.includes(q.id));
-  // Paling banyak HARD soal buat fans per game, kecuali sisa soalnya emang kebanyakan itu. Jadi yang gampang ga abis duluan terus keulang
-  const share = unseen.filter(q => !q.easy).length / (unseen.length || 1), hardest = Math.max(HARD, Math.ceil(ROUNDS * share));
-  const notTooHard = (q, picked) => q.easy || picked.filter(other => !other.easy).length < hardest;
-  const picked = unseen.filter(q => !q.pack).slice(0, OWN);
-  for (const q of unseen) {
-    if (picked.length < ROUNDS && q.pack && notTooHard(q, picked) && picked.filter(other => kindOf(other) === kindOf(q)).length < SAME_KIND) picked.push(q);
-  }
-  for (const q of fresh) {
-    if (picked.length < ROUNDS && !picked.includes(q) && (notTooHard(q, picked) || unseen.includes(q))) picked.push(q);
-  }
-  // Soal pembukanya yang gampang
-  const order = shuffle(picked), opener = order.findIndex(q => q.easy);
-  if (opener > 0) order.unshift(...order.splice(opener, 1));
-  return order.map(q => q.id);
-}
 
 // Titiknya digerakin CSS doang, jadi tetep jalan walau HP-nya lagi sibuk nyari jawaban
 const BUSY_DOTS = '<i></i><i></i><i></i>';
@@ -180,17 +130,23 @@ function wake(button) {
 function show(screen) {
   game.screen = screen;
   closeDial();
-  for (const id of ['start', 'play', 'result', 'end']) $(id).hidden = id !== screen;
-  $('stage').className = screen;
+  for (const id of ['start', 'lobby', 'play', 'result', 'end']) $(id).hidden = id !== screen;
+  $('stage').className = table ? `${screen} party` : screen;
   $('title').hidden = $('ladder').hidden = $('tour').hidden = screen !== 'start';
   moveArt('stage');
   $('brand').parentElement.hidden = screen === 'start';
   resetBrand();
-  $('frames').hidden = screen === 'start' || screen === 'end';
-  $('status').textContent = `${game.day ? `Daily ${game.day}` : CATS[game.cat].name}, ${totalOf(game.sales)} points`;
+  $('frames').hidden = screen !== 'play' && screen !== 'result';
   clearInterval(parade);
   scrollTo(0, 0);
-  $('frames').innerHTML = game.ids.map((_, i) => {
+  paintScore();
+}
+
+const titleNow = () => game.day ? `Daily ${game.day}` : !table ? CATS[game.cat].name : table.kind === 'room' ? `Room ${table.code}` : 'Challenge';
+function paintScore() {
+  const { screen } = game;
+  $('status').textContent = screen === 'lobby' ? '' : `${titleNow()}, ${totalOf(game.sales)} points`;
+  $('frames').innerHTML = Array.from({ length: ROUNDS }, (_, i) => {
     const sale = game.sales[i];
     if (!sale) return `<div class="wait"><span>${i + 1}</span></div>`;
     return `<div class="${screen === 'result' && i === game.sales.length - 1 ? 'new' : ''}">${shape(beastOf(sale.price))}<span>${sale.price}</span></div>`;
@@ -254,6 +210,7 @@ function markHistory() {
 const isBehind = () => Boolean(game.day) && saved.daily?.day === game.day && saved.daily.sales.length > game.sales.length;
 function goHome() {
   clearInterval(ticker);
+  leaveTable();
   game = { screen: 'start', cat: 'all', ids: [], sales: [], left: SECONDS };
   checking = false;
   showStart();
@@ -293,6 +250,7 @@ async function startDaily() {
     showLoading(false);
     starting = false;
   }
+  leaveTable();
   markHistory();
   const { sales, opened } = dailyToday() ?? { sales: [], opened: 0 };
   // Waktunya jalan terus walau halamannya ditutup, biar soalnya ga bisa diintip dulu. Jam yang dimundurin dianggep kelewat juga
@@ -317,10 +275,11 @@ async function startGame(cat) {
     starting = false;
   }
   $('free').textContent = 'Or play as many as you like';
+  leaveTable();
   markHistory();
   // Soal Daily seminggu ke depan disimpen dulu, biar ga bocor di sini
   const pool = QUESTIONS.filter(q => !today.soon.has(q.id) && q.id !== TASTER);
-  game = { screen: 'play', cat, ids: drawQuestions(cat, pool), sales: [], left: SECONDS };
+  game = { screen: 'play', cat, ids: Draw.questions(cat, pool, saved.seen), sales: [], left: SECONDS };
   openRound();
 }
 
@@ -345,7 +304,7 @@ function openRound() {
   Dots.show(pictureOf(q));
   $('guess').focus({ preventScroll: true });
   // Servernya nyiapin jawaban soal ini dari sekarang, sekalian nyatet kapan soal Daily-nya dibuka
-  opening = ask(...askedNow());
+  opening = table?.kind === 'room' ? Promise.resolve() : ask(...askedNow());
   opening.catch(failed => console.warn('Question not opened', failed));
   deadline = performance.now() + game.left * 1000;
   refund = REFUND_MS;
@@ -368,7 +327,7 @@ function tick() {
 // Waktunya berenti selama jawabannya dicek, jadi sinyal lemot ga rugi. Jatahnya segini per soal, biar nebak ngasal ga dipake buat ngulur waktu
 const REFUND_MS = 10000, SLOW_MS = 1500;
 const NO_SALE = { name: 'No answer', said: 'No answer', price: 0, typed: '', samples: [], more: 0 };
-const askedNow = more => game.day ? ['daily', { day: game.day, round: game.sales.length, ...more }] : ['guess', { id: game.ids[game.sales.length], ...more }];
+const askedNow = more => table ? ['table', { do: more ? 'guess' : 'round', code: table.code, game: game.number, round: game.sales.length, ...more }] : game.day ? ['daily', { day: game.day, round: game.sales.length, ...more }] : ['guess', { id: game.ids[game.sales.length], ...more }];
 const busyLine = text => { $('hint').innerHTML = `<span class="busy">${text}${BUSY_DOTS}</span>`; };
 
 // Selama jawabannya dicek ada jarum lift yang ngayun, jadi nunggunya sekalian nonton. Begitu ada putusan,
@@ -425,8 +384,8 @@ async function settle(typed, last = false) {
   await painted();
   let verdict;
   try {
-    // Jawaban Daily cuma kecatet kalo soalnya udah kebuka di server, jadi ditungguin dulu
-    if (round.day) await opening.catch(() => ask(...opener));
+    // Jawaban Daily sama tantangan cuma kecatet kalo soalnya udah kebuka di server, jadi ditungguin dulu
+    if (round.day || table?.kind === 'dare') await opening.catch(() => ask(...opener));
     verdict = await ask(...guess);
   } catch (failed) {
     console.warn('Guess not checked', failed);
@@ -437,7 +396,7 @@ async function settle(typed, last = false) {
   // Keburu balik ke home
   if (game !== round) return;
   checking = false;
-  if (verdict.taken) return leaveTaken();
+  if (verdict.taken) return table ? look() : leaveTaken();
   if (verdict.sale) return sell(verdict.sale, verdict.roast);
   if (!$('dial').hidden) {
     closeDial();
@@ -473,6 +432,7 @@ function sell(sale, roast) {
   game.left = SECONDS;
   showResult();
   tease(game.sales[game.sales.length - 1], roast);
+  if (table?.kind === 'room') look();
 }
 
 // Ledekannya ditulis barengan sama penilaian. Kalo AI-nya kelamaan atau ga mau, pake yang udah disiapin
@@ -506,13 +466,17 @@ function showResult() {
   $('fixed').textContent = [sale.said !== sale.name && !byId[sale.id].loose && `Also known as ${sale.name}.`, sale.price && plainText(sale.typed) !== plainText(sale.said) && `You typed "${sale.typed}".`].filter(Boolean).join(' ');
   $('beast').textContent = beast.name;
   $('next').textContent = game.sales.length === ROUNDS ? 'See the total' : 'Next question';
+  $('next').hidden = table?.kind === 'room';
+  $('round').hidden = !$('next').hidden;
   countUp(sale.price);
   Dots.show(beast.img);
   $('art').classList.toggle('rays', rare);
-  wake($('next'));
+  if (table?.kind === 'room') paintWait(table.view);
+  else wake($('next'));
 }
 
 function finish() {
+  if (table) return look();
   if (game.day) {
     game.record = `Daily ${game.day}. ${inARow(streakNow())} New one at midnight.`;
     return showEnd();
@@ -525,9 +489,9 @@ function finish() {
 }
 
 // Contoh jawabannya dipilihin wasit, baru dikirim abis soalnya kejawab
-function listAnswers({ name, samples = [], more, roast }) {
-  const rows = samples.map(one => `<li${one.name === name ? ' class="yours"' : ''}>${shape(beastOf(one.price))}<b>${safe(one.name)}</b><em>${one.price}</em></li>`);
-  return `${roast ? `<p class="burn">${safe(roast)}</p>` : ''}<ol>${rows.join('')}</ol>${more ? `<p>And ${more.toLocaleString('en')} more out there.</p>` : ''}`;
+function listAnswers({ name, samples = [], more, roast }, rows = '') {
+  const listed = samples.map(one => `<li${one.name === name ? ' class="yours"' : ''}>${shape(beastOf(one.price))}<b>${safe(one.name)}</b><em>${one.price}</em></li>`);
+  return `${roast ? `<p class="burn">${safe(roast)}</p>` : ''}${rows && `<ol class="board">${rows}</ol>`}<ol class="samples">${listed.join('')}</ol>${more ? `<p>And ${more.toLocaleString('en')} more out there.</p>` : ''}`;
 }
 
 function showEnd() {
@@ -540,15 +504,300 @@ function showEnd() {
   $('best').textContent = `${game.record} Open a question to see what else counted.`;
   $('again').textContent = !game.day ? 'Play again' : canShare() ? 'Share result' : 'Copy result';
   $('change').textContent = game.day ? 'Play unlimited' : 'Change category';
+  // Tantangan butuh tujuh jawaban yang udah disegel server
+  $('dare').hidden = Boolean(table) || !game.sales.every(sale => sale.seal);
+  $('ranks').innerHTML = '';
+  if (table) paintRanks(table.view);
   $('copied').textContent = '';
   $('catalogue').innerHTML = game.sales.map((sale, i) =>
-    `<li style="animation-delay:${i * 70}ms"><details><summary>${shape(beastOf(sale.price))}<b>${safe(sale.said || sale.name)}</b><b>${sale.price}</b><span>${safe(byId[sale.id].q)}</span></summary><div>${listAnswers(sale)}</div></details></li>`).join('');
+    `<li style="animation-delay:${i * 70}ms"><details><summary>${shape(beastOf(sale.price))}<b>${safe(sale.said || sale.name)}</b><b>${sale.price}</b><span>${safe(byId[sale.id].q)}</span></summary><div>${listAnswers(sale, table ? rowsFor(table.view, i) : '')}</div></details></li>`).join('');
   $('total').focus({ preventScroll: true });
   document.fonts.load('100px Limelight').then(() => {
     if (game.screen !== 'end') return;
     Dots.write(String(total));
     parade = setTimeout(() => Dots.show(beast.img), 2600);
   });
+}
+
+// Main bareng. Server yang megang keadaan mejanya, browser cuma nanya terus nampilin.
+// table: { code, kind, view, movedAt, asleep, back }, null kalo lagi main sendiri
+const POLL_MS = 2000, SLEEPY_POLL_MS = 6000, LULL_MS = 120000, REVEAL_MS = 10000, SEEN_SENT = 100, HOST_MS = 60000;
+let table = null, door = 'room', poll = 0, pacer = 0, looks = 0;
+
+const invited = () => new URLSearchParams(location.search).get('join')?.toUpperCase();
+const linkNow = () => `${location.origin}/?join=${table.code}`;
+const setAddress = address => history.replaceState(history.state, '', address);
+const askTable = move => ask('table', { code: table.code, ...move });
+const listed = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+const me = view => view.seats.find(seat => seat.you);
+const nameOf = seat => seat.you ? 'you' : seat.name;
+const capital = text => text[0].toUpperCase() + text.slice(1);
+
+function leaveTable() {
+  if (invited()) setAddress(location.pathname);
+  if (!table) return;
+  clearTimeout(poll);
+  clearInterval(pacer);
+  if (table.kind === 'room' && me(table.view)) askTable({ do: 'leave' }).catch(failed => console.warn('Still in the room', failed));
+  table = null;
+}
+
+// Hitung mundur ke soal berikutnya
+function pace(ms, spot, text) {
+  const at = performance.now() + ms;
+  clearInterval(pacer);
+  const beat = () => { $(spot).textContent = `${text} ${Math.max(1, Math.ceil((at - performance.now()) / 1000))}`; };
+  beat();
+  pacer = setInterval(beat, 250);
+}
+
+// Satu layar buat empat keadaan sebelum main: bikin room, diajak, bikin tantangan, dan udah di dalem
+const DOORS = {
+  room: { label: 'Open a room', enter: () => takeSeat({ do: 'room' }), title: () => 'Play with friends', terms: () => 'Seven questions, everyone at once. If two of you say the same thing, neither gets the points.', art: () => Dots.show('fox') },
+  guest: {
+    label: 'Count me in', enter: () => takeSeat({ do: 'sit', code: table.code }), art: () => Dots.write(table.kind === 'dare' ? String(table.view.seats[0].total) : table.code),
+    title: () => table.kind === 'dare' ? `${table.view.seats[0].name} got ${table.view.seats[0].total}. Beat that.` : `${hostOf(table.view)?.name ?? 'Nobody'} is in room ${table.code}`,
+    terms: () => table.kind === 'dare' ? 'The same seven questions, 25 seconds each. You only get one go.' : 'Seven questions, everyone at once. If two of you say the same thing, neither gets the points.',
+  },
+  dare: { label: 'Get the link', enter: () => makeDare(), title: () => 'Who is asking?', terms: () => 'Your friend gets the same seven questions and sees your name and your score.', art: () => Dots.write(String(totalOf(game.sales))) },
+  inside: { title: () => `Room ${table.code}`, terms: () => 'Send your friends the link or the code. If two of you say the same thing, neither gets the points.', art: () => Dots.write(table.code) },
+  sent: { title: () => 'Now send it to a friend', terms: () => 'They get the same seven questions and one go at them. Open the link yourself to see who beat you. It works for six days.', art: () => Dots.write(String(totalOf(game.sales))) },
+};
+const hostOf = view => view.seats.find(seat => seat.host);
+function showDoor(next = 'room', notice = '') {
+  door = next;
+  clearInterval(ticker);
+  clearInterval(pacer);
+  show('lobby');
+  paintGround('all');
+  const { label, title, terms, art } = DOORS[door], isInside = !label;
+  $('welcome').textContent = title();
+  $('terms').textContent = terms();
+  $('sign').hidden = isInside;
+  $('knock').hidden = door !== 'room';
+  $('crew').innerHTML = '';
+  $('topics').hidden = $('begin').hidden = true;
+  $('invite').hidden = !isInside;
+  $('invite').className = door === 'sent' ? '' : 'plain';
+  $('invite').textContent = shareWord();
+  $('notice').textContent = notice;
+  $('enter').textContent = label ?? '';
+  $('nick').value = saved.name;
+  art();
+  if (isInside) $('welcome').focus({ preventScroll: true });
+  else $('nick').focus({ preventScroll: true });
+}
+const shareWord = () => canShare() ? 'Share link' : 'Copy link';
+
+function readNick() {
+  saved.name = $('nick').value.trim();
+  save();
+  if (!saved.name) $('notice').textContent = 'Your friends need a name for you.';
+  return saved.name;
+}
+
+const REFUSED = { busy: 'Too many rooms were opened today. Try again tomorrow.', full: 'That one is full.', lost: 'Nothing there. Check the code, or open a new room.' };
+// Minta sesuatu soal meja, null kalo ditolak. Alesannya ditulis di layar
+async function request(move) {
+  if (starting) return null;
+  starting = true;
+  $('notice').innerHTML = `<span class="busy">One moment${BUSY_DOTS}</span>`;
+  const { screen } = game;
+  let view;
+  try {
+    view = await ask('table', move);
+  } catch (failed) {
+    console.warn('Table not reached', failed);
+  }
+  starting = false;
+  // Kabar yang ditanya sebelum ini udah basi
+  looks++;
+  if (game.screen !== screen) return null;
+  const refusal = view ? Object.keys(REFUSED).find(reason => view[reason]) : null;
+  $('notice').textContent = !view ? 'Could not get through. Check your connection and try again.' : refusal ? REFUSED[refusal] : '';
+  return view && !refusal ? view : null;
+}
+function setTable(view) {
+  table = { code: view.code, kind: view.kind, view, movedAt: performance.now(), asleep: false, back: 0 };
+  setAddress(`?join=${view.code}`);
+}
+async function takeSeat(move) {
+  const view = await request({ ...move, name: saved.name });
+  if (!view) return;
+  setTable(view);
+  follow(view);
+}
+async function openInvite(code) {
+  markHistory();
+  if (game.screen !== 'lobby') showDoor();
+  const view = await request({ do: 'look', code });
+  if (!view) return;
+  setTable(view);
+  follow(view);
+}
+async function makeDare() {
+  const view = await request({ do: 'dare', name: saved.name, sales: game.sales.map(({ id, name, said, price, seal }) => ({ id, name, said, price, seal })) });
+  if (!view) return;
+  setTable(view);
+  showDoor('sent', linkNow());
+}
+async function begin(cat) {
+  const seen = saved.seen.filter(id => cat === 'all' || byId[id].cat === cat).slice(-SEEN_SENT);
+  const view = await request({ do: 'start', code: table.code, game: table.view.game, cat, seen });
+  if (view) follow(view);
+}
+function invite() {
+  const score = table.kind === 'dare' ? `I got ${table.view.seats[0].total} on Squatch. Same seven questions, one go. Beat that.` : `Play Squatch with me. The room is ${table.code}.`;
+  return handOver(`${score}\n${linkNow()}`, game.screen === 'end' ? 'copied' : 'notice');
+}
+function afterTable() {
+  if (table.kind === 'dare') return invite();
+  table.back = table.view.game;
+  follow(table.view);
+}
+
+const lookIn = ms => { clearTimeout(poll); poll = setTimeout(look, ms); };
+async function look() {
+  const here = table, turn = ++looks;
+  clearTimeout(poll);
+  // Tab yang ga diliat berenti nanya, lanjut lagi pas dibuka
+  table.asleep = document.hidden;
+  if (table.asleep) return;
+  let view;
+  try {
+    view = await askTable({ do: 'look' });
+  } catch (failed) {
+    console.warn('Table not reached', failed);
+  }
+  if (table !== here || turn !== looks) return;
+  if (!view) return lookIn(POLL_MS);
+  if (!view.lost) return follow(view);
+  table = null;
+  setAddress(location.pathname);
+  showDoor('room', 'That room has closed. Open a new one.');
+}
+
+// Nyamain layar sama keadaan di server. Aman dipanggil berkali-kali buat keadaan yang sama
+function follow(view) {
+  const scene = ({ game, over, seats }) => JSON.stringify([game, over, seats.map(seat => [seat.name, seat.gone])]);
+  if (scene(view) !== scene(table.view)) table.movedAt = performance.now();
+  table.view = view;
+  if (!me(view)) return showDoor('guest');
+  if (game.table !== view.code || game.number !== view.game) game = { screen: game.screen, cat: view.cat, table: view.code, number: view.game, ids: [], sales: [], left: SECONDS };
+  // Servernya belum ngeliat jawaban yang barusan
+  if (view.kind === 'dare' && view.mine.length < game.sales.length) return lookIn(POLL_MS);
+  game.ids = view.ids;
+  view.mine.forEach((sale, i) => { game.sales[i] = Object.assign(game.sales[i] ?? {}, { id: view.ids[i] }, sale); });
+  if (view.kind === 'dare') return view.over ? arrive() : resume(view);
+  followRoom(view);
+}
+function followRoom(view) {
+  const rest = performance.now() - table.movedAt > LULL_MS ? SLEEPY_POLL_MS : POLL_MS;
+  if (!view.game || view.over && table.back === view.game || view.round === 0 && view.startsIn) {
+    paintLobby(view);
+    return lookIn(view.startsIn || rest);
+  }
+  if (view.over) {
+    // Jawaban soal terakhir dikasih liat dulu, baru klasemennya
+    if (game.screen === 'result') {
+      paintWait(view);
+      clearTimeout(poll);
+      poll = setTimeout(arrive, REVEAL_MS);
+      return;
+    }
+    if (game.screen === 'end') paintRanks(view);
+    else arrive();
+    return lookIn(rest);
+  }
+  if (game.sales.length <= view.round && !view.startsIn) return game.screen === 'play' ? null : resume(view);
+  if (game.screen === 'result') paintWait(view);
+  else showResult();
+  lookIn(view.startsIn || POLL_MS);
+}
+function resume(view) {
+  clearInterval(pacer);
+  game.left = Math.max(0, SECONDS - view.openFor / 1000);
+  openRound();
+}
+
+function paintLobby(view) {
+  // Host yang kelamaan mungkin udah nutup tab, jadi yang lain dikasih tombol mulai juga
+  const host = hostOf(view), isLate = performance.now() - table.movedAt > HOST_MS, canStart = host.you || isLate, here = view.seats.filter(seat => !seat.gone);
+  if (game.screen !== 'lobby' || door !== 'inside') {
+    showDoor('inside');
+    table.line = '';
+    $('topic').innerHTML = Object.entries(CATS).map(([id, cat]) => `<option value="${id}"${id === view.cat ? ' selected' : ''}>${cat.name}</option>`).join('');
+  }
+  $('crew').innerHTML = here.map(seat => `<li${seat.you ? ' class="you"' : ''}><b>${safe(seat.name)}</b><em>${[seat.host && 'Host', view.game && !view.startsIn && seat.total].filter(Boolean).join(', ')}</em></li>`).join('');
+  $('topics').hidden = $('begin').hidden = !canStart || view.startsIn > 0;
+  $('begin').disabled = here.length < 2;
+  if (view.startsIn) return pace(view.startsIn, 'notice', 'First question in');
+  const line = here.length < 2 ? 'You need at least one friend in here to start.' : host.you ? '' : isLate ? `${host.name} is taking a while. You can start too.` : `Waiting for ${host.name} to start.`;
+  // Tulisan "Copied" jangan langsung ketimpa
+  if (table.line !== line) $('notice').textContent = line;
+  table.line = line;
+}
+
+function rowsFor(view, round) {
+  const rows = [...view.rounds[round] ?? []].sort((a, b) => b.price - a.price);
+  return rows.map(({ seat, name, said, price, clash }) => {
+    const twins = rows.filter(other => clash && other.seat !== seat && other.name.toLowerCase() === name.toLowerCase()).map(other => nameOf(view.seats[other.seat]));
+    return `<li class="${view.seats[seat].you ? 'you' : ''}${clash ? ' clash' : ''}"><b>${safe(view.seats[seat].name)}</b><em>${price}</em><span>${safe(clash ? `${name}, same as ${listed(twins)}` : said)}</span></li>`;
+  }).join('');
+}
+// Di bawah hasil sendiri: siapa yang masih mikir, terus jawaban semua orang
+function paintWait(view) {
+  const closed = view.over || view.startsIn > 0;
+  clearInterval(pacer);
+  $('rows').innerHTML = closed ? rowsFor(view, game.sales.length - 1) : '';
+  if (!closed) {
+    const slow = view.seats.filter(seat => !seat.you && !seat.gone && !seat.done).map(seat => seat.name);
+    $('pace').textContent = slow.length ? `Waiting for ${listed(slow)}` : 'Counting the answers';
+    return;
+  }
+  paintScore();
+  if (game.sales[game.sales.length - 1].clash) {
+    cancelAnimationFrame(counter);
+    $('price').textContent = 'Clash. No points.';
+  }
+  pace(view.over ? REVEAL_MS : view.startsIn, 'pace', view.over ? 'Final scores in' : 'Next question in');
+  // Di HP jawabannya sering di bawah layar, padahal waktunya cuma sebentar
+  $('round').scrollIntoView({ block: 'nearest', behavior: Calm.matches ? 'auto' : 'smooth' });
+}
+
+async function arrive() {
+  const round = game;
+  clearInterval(pacer);
+  const { reviews = [] } = await askTable({ do: 'review' }).catch(failed => {
+    console.warn('No sample answers', failed);
+    return {};
+  });
+  if (game !== round || !table) return;
+  reviews.forEach((review, i) => Object.assign(game.sales[i], review));
+  game.record = '';
+  showEnd();
+  if (table.kind === 'room') lookIn(POLL_MS);
+}
+function roomHeadline(view) {
+  const most = Math.max(...view.seats.map(seat => seat.total)), top = view.seats.filter(seat => seat.total === most);
+  if (!most) return 'Nobody scored. Just trees.';
+  if (top.length > 1) return `${capital(listed(top.map(nameOf)))} tie on ${most}.`;
+  return top[0].you ? `You win with ${most}.` : `${top[0].name} wins with ${most}.`;
+}
+function dareHeadline({ seats }) {
+  const [maker] = seats, mine = me({ seats });
+  if (maker.you) return `You set the bar at ${maker.total}.`;
+  if (mine.total === maker.total) return `A tie with ${maker.name} on ${mine.total}.`;
+  return mine.total > maker.total ? `You beat ${maker.name}, ${mine.total} to ${maker.total}.` : `${maker.name} wins, ${maker.total} to ${mine.total}.`;
+}
+function paintRanks(view) {
+  const isDare = view.kind === 'dare', tried = view.seats.length - 1;
+  $('total').textContent = isDare ? dareHeadline(view) : roomHeadline(view);
+  $('best').textContent = `${isDare && me(view) === view.seats[0] ? tried ? `${tried} ${tried === 1 ? 'friend' : 'friends'} took it on. ` : 'Nobody has tried it yet. ' : ''}Open a question to see what everyone said.`;
+  $('again').textContent = isDare ? shareWord() : 'Back to the room';
+  $('change').textContent = isDare ? 'Play unlimited' : 'Leave';
+  $('ranks').innerHTML = [...view.seats].sort((a, b) => b.total - a.total).map(seat =>
+    `<li class="${seat.you ? 'you' : ''}${seat.gone ? ' gone' : ''}"><b>${safe(seat.name)}</b><em>${seat.total ?? `On question ${seat.played + 1}`}</em></li>`).join('');
 }
 
 // Bagian bawah halaman depan. Gambarnya cuma satu, dipindah ke bagian yang lagi di tengah layar.
@@ -691,8 +940,10 @@ $('skip').addEventListener('click', () => { if (!checking) settle('', true); });
 $('next').addEventListener('click', () => game.sales.length === ROUNDS ? finish() : openRound());
 // Yang dibagiin cuma skornya, jawabannya ga ikut biar ga jadi spoiler. Di HP pake lembar share bawaan
 const canShare = () => Boolean(navigator.share) && matchMedia('(pointer: coarse)').matches;
-async function copyResult() {
-  const text = `Squatch Daily ${game.day}: ${totalOf(game.sales)} points\n${game.sales.map(sale => sale.price ? beastOf(sale.price).name : 'Nothing').join(', ')}${streakNow() > 1 ? `\n${inARow(streakNow())}` : ''}`;
+function copyResult() {
+  return handOver(`Squatch Daily ${game.day}: ${totalOf(game.sales)} points\n${game.sales.map(sale => sale.price ? beastOf(sale.price).name : 'Nothing').join(', ')}${streakNow() > 1 ? `\n${inARow(streakNow())}` : ''}`, 'copied');
+}
+async function handOver(text, spot) {
   if (canShare()) {
     try { return await navigator.share({ text }); } catch (e) {
       if (e.name === 'AbortError') return;
@@ -701,28 +952,42 @@ async function copyResult() {
   }
   try {
     await navigator.clipboard.writeText(text);
-    $('copied').textContent = 'Copied. Paste it to a friend.';
+    $(spot).textContent = 'Copied. Paste it to a friend.';
   } catch (e) {
     console.warn('Clipboard blocked', e);
-    $('copied').textContent = text;
+    $(spot).textContent = text;
   }
 }
+$('friends').addEventListener('click', () => { markHistory(); showDoor(); });
+$('sign').addEventListener('submit', e => { e.preventDefault(); if (readNick()) DOORS[door].enter(); });
+$('knock').addEventListener('submit', e => {
+  e.preventDefault();
+  const code = $('code').value.trim().toUpperCase();
+  if (code) openInvite(code);
+});
+$('begin').addEventListener('click', () => begin($('topic').value));
+$('invite').addEventListener('click', invite);
+$('dare').addEventListener('click', () => showDoor('dare'));
 $('daily').addEventListener('click', startDaily);
 $('later').addEventListener('click', startDaily);
-$('again').addEventListener('click', () => game.day ? copyResult() : startGame(game.cat));
+$('again').addEventListener('click', () => table ? afterTable() : game.day ? copyResult() : startGame(game.cat));
 $('change').addEventListener('click', goHome);
 addEventListener('popstate', () => { if (game.screen !== 'start') goHome(); });
 // Keluar di tengah game butuh dua ketukan, biar ga kepencet
 $('brand').addEventListener('click', () => {
-  if (game.screen === 'end' || $('brand').className) {
+  if (game.screen === 'end' || game.screen === 'lobby' || $('brand').className) {
     return goHome();
   }
-  $('brand').textContent = game.day ? 'Quit? The clock keeps going' : 'Tap again to quit';
+  $('brand').textContent = table?.kind === 'room' ? 'Quit? They play on without you' : game.day || table ? 'Quit? The clock keeps going' : 'Tap again to quit';
   $('brand').className = 'sure';
   leaving = setTimeout(resetBrand, 3000);
 });
 // Halaman yang dibiarin kebuka semaleman harus nunjukin Daily yang baru
-addEventListener('visibilitychange', () => { if (!document.hidden && game.screen === 'start') refreshDaily(); });
+addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (game.screen === 'start') refreshDaily();
+  else if (table?.asleep) look();
+});
 addEventListener('storage', e => {
   if (e.key !== 'odd-lot' || !e.newValue) return;
   readSaved();
@@ -743,3 +1008,5 @@ function boot(previous) {
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 refreshDaily();
+$('friends').hidden = !ON_SITE;
+if (ON_SITE && invited()) openInvite(invited());

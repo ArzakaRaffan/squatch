@@ -30,14 +30,19 @@
 <div id="stage"><h1 id="title" aria-label="Squatch"></h1><div id="art"><div id="dial" aria-hidden="true" hidden><svg viewBox="0 0 400 204"><path class="rim" d="M8 200a192 192 0 0 1 384 0M18 200a182 182 0 0 1 364 0M150 200a50 50 0 0 1 100 0M0 200h400"/><g class="ray"><path d="M138.0 200.0L88.0 200.0"/><path d="M146.3 169.0L103.0 144.0"/><path d="M169.0 146.3L144.0 103.0"/><path d="M200.0 138.0L200.0 88.0"/><path d="M231.0 146.3L256.0 103.0"/><path d="M253.7 169.0L297.0 144.0"/><path d="M262.0 200.0L312.0 200.0"/></g></svg><ol></ol><i id="needle"></i><b></b></div></div>
 <section id="start"><div id="pitch"><h2>Everyone says pigeon.</h2>
 <p class="lead">Seven questions, 25 seconds each, loads of right answers. The rarer yours is, the rarer the creature you spot.</p>
-<div id="today"><button id="daily"></button><p id="deal" role="status"></p></div></div>
+<div id="today"><button id="daily"></button><p id="deal" role="status"></p><button id="friends" class="plain" hidden>Play with friends</button></div></div>
 <div id="menu"><p id="free" role="status">Or play as many as you like</p><div id="cats"></div></div></section>
 <p id="loading" class="busy" role="status" hidden></p>
+<section id="lobby" hidden><h2 id="welcome" tabindex="-1" aria-level="1"></h2><p class="lead" id="terms"></p>
+<form id="sign"><input id="nick" aria-label="Your name" placeholder="Your name" enterkeyhint="go" autocomplete="nickname" spellcheck="false" maxlength="16"><button id="enter"></button></form>
+<form id="knock"><input id="code" aria-label="Room code" placeholder="Got a room code?" enterkeyhint="go" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5"><button>Find it</button></form>
+<ol id="crew" class="board" aria-label="Players"></ol><p id="topics"><label for="topic">Questions</label><select id="topic"></select></p>
+<div class="row"><button id="begin">Start</button><button id="invite"></button></div><p id="notice" role="status"></p></section>
 <section id="play" hidden><div id="time" aria-hidden="true"><div id="clock"><i></i></div><span id="seconds"></span></div><h2 id="question" aria-level="1"></h2><p id="note"></p>
 <form id="bid"><input id="guess" aria-label="Your answer" aria-describedby="question note" placeholder="Your answer" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
 <p id="hint" role="status"></p><p id="warn" class="heard" role="status"></p><button type="button" id="skip">Skip this one</button><p id="burn" class="burn" role="status"></p></section>
-<section id="result" hidden><div aria-live="polite"><h2 id="answer" aria-level="1"></h2><p id="fixed"></p><p class="show" id="beast"></p><p class="show" id="price"></p><p id="quip"></p></div><button id="next">Next question</button></section>
-<section id="end" hidden><h2 id="total" tabindex="-1" aria-level="1"></h2><p id="best"></p><div class="row"><button id="again">Play again</button><button id="change" class="plain">Change category</button></div><p id="copied" role="status"></p><ol id="catalogue"></ol></section></div>
+<section id="result" hidden><div aria-live="polite"><h2 id="answer" aria-level="1"></h2><p id="fixed"></p><p class="show" id="beast"></p><p class="show" id="price"></p><p id="quip"></p></div><div id="round" hidden><ol id="rows" class="board" aria-label="What everyone said"></ol><p id="pace"></p></div><button id="next">Next question</button></section>
+<section id="end" hidden><h2 id="total" tabindex="-1" aria-level="1"></h2><p id="best"></p><div class="row"><button id="again">Play again</button><button id="dare" class="plain" hidden>Challenge a friend</button><button id="change" class="plain">Change category</button></div><p id="copied" role="status"></p><ol id="ranks" class="board" aria-label="Final scores"></ol><ol id="catalogue"></ol></section></div>
 <ol id="ladder" aria-label="Creatures, from common to rare"></ol>
 <div id="frames" hidden></div>
 </main>
@@ -48,10 +53,11 @@
 <div id="verdict" role="status"></div></div><div class="slot"></div></section>
 <section class="stop" id="guide" aria-labelledby="rungs"><div><h2 id="rungs">Six things live out there</h2><p class="lead">On a long list of answers, no more than twelve are worth a Squatch. The game keeps count of what you have spotted.</p><div id="beasts"></div></div><div class="slot"></div></section>
 <section class="stop" id="patches" aria-labelledby="size"><div><h2 id="size"></h2><p class="lead">Pick one and go again as often as you like. A question you have seen waits until the rest have had a turn.</p><div id="fields"></div></div><div class="slot"></div></section>
-<section class="stop" id="tomorrow" aria-labelledby="number"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="show" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing. Guesses the game turns down are saved for up to three months, without your name, so the good ones can be added. An AI judges the odd guesses and writes the roasts. Your browser gets one cookie, which remembers how your Daily went.</p></div><div class="slot"></div></section>
+<section class="stop" id="tomorrow" aria-labelledby="number"><div><h2 id="number"></h2><p class="lead">Seven new questions at midnight, the same seven for everybody.</p><p class="show" id="countdown"></p><p id="chain"></p><button id="later"></button><p id="source">Most answers come from Wikidata, so now and then a right one is missing. Guesses the game turns down are saved for up to three months, without your name, so the good ones can be added. An AI judges the odd guesses and writes the roasts. Your browser gets one cookie that remembers how your Daily went, and another when you play with friends. A room and the names in it are deleted after three hours, a challenge after six days.</p></div><div class="slot"></div></section>
 </div>
 <div id="sky" aria-hidden="true"><canvas id="dots"></canvas></div>
 <script src="questions.js"></script>
+<script src="draw.js"></script>
 <script src="dots.js"></script>
 <script type="module" src="game.js"></script>
 </body>

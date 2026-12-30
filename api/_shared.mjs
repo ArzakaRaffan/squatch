@@ -4,14 +4,21 @@ import { readFileSync } from 'node:fs';
 import { makeReferee } from '../referee.mjs';
 
 const SITE = /(^|\.)(huntsquatch\.lol|vercel\.app)$/;
+const TASTER = 'c-hotdrink';
 const TWO_DAYS = 2 * 24 * 60 * 60;
 const LONGEST_BODY = 4000;
-// Satu alamat paling banyak segini permintaan per menit. Diitung di memori doang, jadi ga makan jatah Redis
+// Satu alamat paling banyak segini permintaan per menit, kecuali filenya minta batas lain. Diitung di memori doang, jadi ga makan jatah Redis
 const PER_MINUTE = 90;
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-const bank = new Function(`${read('questions.js')};${read('daily.js')};${read('match.js')};return { QUESTIONS, COUNTRY_NAMES, DAILY, Match }`)();
+const bank = new Function(`${['questions.js', 'draw.js', 'daily.js', 'match.js'].map(read).join(';')};return { QUESTIONS, COUNTRY_NAMES, DAILY, Match, Draw }`)();
 export const referee = makeReferee({ ...bank, words: read('dictionary.txt'), readPack: async pack => JSON.parse(read(`packs/${pack}.json`)) });
+
+// Soal Daily yang belum lewat ga boleh keluar di sini
+export function drawFor(cat, seen) {
+  const soon = new Set(referee.soonIds());
+  return bank.Draw.questions(cat, bank.QUESTIONS.filter(q => !soon.has(q.id) && q.id !== TASTER), seen);
+}
 
 export async function redis(commands) {
   const reply = await fetch(`${process.env.KV_REST_API_URL}/pipeline`, {
@@ -39,20 +46,20 @@ function callerOf(request) {
 
 let minute = 0;
 const recent = new Map();
-function isFlooding(caller) {
+function isFlooding(caller, most) {
   const thisMinute = Math.floor(Date.now() / 60000);
   if (thisMinute !== minute) recent.clear();
   minute = thisMinute;
   recent.set(caller, (recent.get(caller) ?? 0) + 1);
-  return recent.get(caller) > PER_MINUTE;
+  return recent.get(caller) > most;
 }
 
 // Isi kirimannya kalo lolos semua pemeriksaan, atau jawaban penolakannya
-export async function receive(request) {
+export async function receive(request, most = PER_MINUTE) {
   if (!fromSite(request)) return { refusal: new Response(null, { status: 403 }) };
   if (!process.env.KV_REST_API_URL) return { refusal: new Response('Database not connected', { status: 503 }) };
   const caller = callerOf(request);
-  if (isFlooding(caller)) return { refusal: new Response(null, { status: 429 }) };
+  if (isFlooding(caller, most)) return { refusal: new Response(null, { status: 429 }) };
   const body = await request.text();
   if (body.length > LONGEST_BODY) return { refusal: new Response(null, { status: 413 }) };
   try {
@@ -79,8 +86,11 @@ export function readTyped(typed) {
   return typed.normalize('NFKC').replace(/[\p{C}\s]+/gu, ' ').trim();
 }
 
+// Segel jawaban yang udah dinilai, jadi skor di link tantangan ga bisa dikarang
+export const sealOf = (id, { name, said, price }) => createHmac('sha256', process.env.KV_REST_API_TOKEN).update(JSON.stringify(['segel', id, name, said, price])).digest('hex').slice(0, 24);
+
 // Tiap jawaban dipilih berapa pemain, buat nentuin poinnya nanti. Soal coba-coba di halaman depan ga diitung
-const PICKS_PER_DAY = 3000, TASTER = 'c-hotdrink';
+const PICKS_PER_DAY = 3000;
 let picked = { day: '', count: 0 };
 export function pickOf(id, sale) {
   if (picked.day !== today()) picked = { day: today(), count: 0 };
