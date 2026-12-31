@@ -40,10 +40,14 @@ const Draw = (() => {
     const from = cat === 'all' ? mixOfCats()[0] : cat;
     return drawOne(pool.filter(q => q.blitz && q.cat === from && (cat !== 'all' || q.easy)), seen).id;
   }
-  // Mode giliran butuh soal yang jawabannya banyak juga, satu tiap ada yang ketangkep
+  // Mode giliran butuh soal yang jawabannya banyak juga. Kategori yang soalnya dikit ngasih semua yang dia punya
   function wide(cat, pool, seen, count) {
-    const picked = [];
-    while (picked.length < count) picked.push(blitz(cat, pool.filter(q => !picked.includes(q.id)), seen));
+    const left = pool.filter(q => q.blitz && (cat === 'all' ? q.easy : q.cat === cat)), picked = [];
+    while (picked.length < count && left.length) {
+      const id = blitz(cat, left, seen);
+      picked.push(id);
+      left.splice(left.findIndex(q => q.id === id), 1);
+    }
     return picked;
   }
   function questions(cat, pool, seen) {

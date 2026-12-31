@@ -47,15 +47,18 @@ function layOut(code, flat) {
     wrong: (round, player) => noteOf('salah', round, player)?.said ?? [],
     // plan: aturan buat game berikutnya. rules: aturan game yang lagi jalan, ga ikut berubah
     plan: rulesIn('aturan'), rules: rulesIn(`main:${game}`),
-    held: turn ? noteOf('tahan', turn.at, turn.holder) : null, bout: number => JSON.parse(kept.get(`babak:${game}:${number}`) ?? '{"said":[],"caught":[]}'),
+    bout: number => JSON.parse(kept.get(`babak:${game}:${number}`) ?? '{"said":[],"caught":[]}'),
     ids: game ? JSON.parse(kept.get(`soal:${game}`)) : [],
     used: games.flatMap(number => JSON.parse(kept.get(`soal:${number}`))),
     old: [`main:${game}`, ...['giliran', 'babak'].flatMap(kind => named(`${kind}:${game}:`).map(key => `${kind}:${game}:${key}`))],
+    lines: named('obrol:').sort().map(key => ({ key, ...JSON.parse(kept.get(`obrol:${key}`)) })),
     openedAt: (round, player) => Number(kept.get(`buka:${round}:${player}`) ?? 0),
     seats: named('nama:').map(player => ({ player, ...JSON.parse(kept.get(`nama:${player}`)) })).sort((a, b) => a.at - b.at || (a.player < b.player ? -1 : 1)),
   };
   // Yang udah keluar tetep keliatan kalo sempet ikut main
   table.seats = table.seats.filter(seat => !seat.gone || turn && Object.hasOwn(turn.lives, seat.player));
+  // Yang ngobrol mungkin udah keluar, jadi namanya ikut disimpen di pesannya
+  table.chat = table.lines.map(({ key, name, by, text }) => ({ key, name, text, seat: table.seats.findIndex(seat => seat.player === by) }));
   return table;
 }
 

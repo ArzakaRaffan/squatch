@@ -11,12 +11,13 @@ const { ROUNDS } = referee;
 // Umur tantangan ngikutin soal Daily yang disimpen 6 hari ke depan, jadi soalnya ga mungkin lagi kepake di Daily
 const KEEP_SECONDS = { room: 3 * 60 * 60, dare: 6 * 24 * 60 * 60 }, COOKIE_SECONDS = KEEP_SECONDS.dare;
 const MOST_SEATS = { room: 8, dare: 30 }, LONGEST_NAME = 16, MOST_SEEN = 200;
+const LONGEST_LINE = 80, MOST_LINES = 20;
 // Meja baru per hari, buat semua orang dan buat satu alamat
 const LIMITS = { all: 100, each: 20 };
 // Satu rumah bisa main bareng dari satu alamat, jadi batas per menitnya lebih longgar
 const PER_MINUTE = 600;
 // Di atas waktu mainnya: 10 detik waktu yang dibalikin pas ngecek, 10 detik buat sinyal lemot
-const PLAY_MS = 25000, LATE_MS = PLAY_MS + 20000, FIRST_MS = 5000;
+const PLAY_MS = 25000, LATE_MS = PLAY_MS + 20000, FIRST_MS = 3500;
 const NO_SALE = { name: 'No answer', said: 'No answer', price: 0, typed: '' };
 
 const seatCookie = player => ({ headers: { 'Set-Cookie': `kursi=${player}; Max-Age=${COOKIE_SECONDS}; Path=/api; HttpOnly; Secure; SameSite=Strict` } });
@@ -86,6 +87,15 @@ async function plan({ table, player, sent }) {
   return {};
 }
 
+// Obrolan disimpen bareng isi room-nya, jadi yang baru masuk atau sambungannya putus tetep kebagian. Yang lama dibuang
+async function chat({ table, player, sent }) {
+  const seat = seatOf(table, player), text = typeof sent.text === 'string' ? sent.text.normalize('NFKC').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, LONGEST_LINE) : '';
+  if (table.kind !== 'room' || !seat || !text) return null;
+  const old = table.lines.slice(0, Math.max(0, table.lines.length + 1 - MOST_LINES)).map(({ key }) => `obrol:${key}`);
+  await redis([['HSET', spotOf(table.code), `obrol:${Date.now()}-${randomInt(1000)}`, JSON.stringify({ by: player, name: seat.name, text })], ...old.length ? [['HDEL', spotOf(table.code), ...old]] : [], stir(table.code)]);
+  return {};
+}
+
 async function start({ table, player, sent }) {
   const { code, game, used, old } = table, seen = Array.isArray(sent.seen) ? sent.seen.slice(-MOST_SEEN) : [], rules = readRules(sent.rules), here = present(table);
   // Siapa aja boleh mulai, jadi room-nya ga mati kalo host-nya nutup tab. Di layar, tombolnya muncul di host duluan
@@ -141,7 +151,7 @@ async function review({ table, player }) {
   return { reviews: await Promise.all(ids.map((id, round) => referee.review(id, table.sale(round, player) ?? NO_SALE))) };
 }
 
-const OPENERS = { room: openRoom, dare: openDare }, MOVES = { sit, leave, plan, start, round: openRound, guess, review };
+const OPENERS = { room: openRoom, dare: openDare }, MOVES = { sit, leave, plan, chat, start, round: openRound, guess, review };
 
 export async function POST(request) {
   const { refusal, caller, sent } = await receive(request, PER_MINUTE);

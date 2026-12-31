@@ -70,7 +70,7 @@ function dayNumber() {
 }
 
 // Storage bisa diblok browser; game tetep jalan, cuma rekornya ga kesimpen
-const saved = { name: '', hunter: HUNTERS[0].id, seen: [], best: {}, blitz: {}, daily: null, streak: { count: 0, day: 0, best: 0 }, still: false, spotted: PRICES.map(() => 0) };
+const saved = { name: '', hunter: HUNTERS[0].id, seen: [], best: {}, blitz: {}, daily: null, streak: { count: 0, day: 0, best: 0 }, still: false, quiet: false, spotted: PRICES.map(() => 0) };
 const longestOf = ({ count, best = 0 }) => Math.max(count, best);
 function readSaved() {
   const stored = JSON.parse(localStorage.getItem('odd-lot'));
@@ -79,6 +79,7 @@ function readSaved() {
   if (stored?.spotted?.length === PRICES.length && stored.spotted.every(times => times >= 0)) saved.spotted = stored.spotted;
   if (validDaily(stored?.daily)) saved.daily = stored.daily;
   saved.still = stored?.still === true;
+  saved.quiet = stored?.quiet === true;
   if (typeof stored?.name === 'string') saved.name = stored.name;
   if (HUNTERS.some(({ id }) => id === stored?.hunter)) saved.hunter = stored.hunter;
   if (stored?.streak?.count > 0 && stored.streak.day > 0) saved.streak = stored.streak;
@@ -134,7 +135,7 @@ function paintSet(under) {
   const look = `${under} ${$('scene').clientWidth} ${$('scene').clientHeight}`;
   if (look === setLook) return;
   setLook = look;
-  for (const name of ['fullmoon', 'forest']) Dots.stamp($(name), name);
+  for (const name of ['fullmoon', 'forest', 'flame1', 'flame2', 'flame3']) Dots.stamp($(name), name);
   Dots.stamp($('monster'), 'squatch', under);
 }
 
@@ -160,6 +161,8 @@ function show(screen) {
   $('stage').className = `${screen}${table ? ' party' : ''}${isStaged ? ' room' : ''}${game.blitz ? ' blitz' : ''}`;
   $('scene').hidden = !isStaged;
   if ($('scene').hidden) calmDown();
+  $('talk').hidden = !isStaged;
+  if (!isStaged) openChat(false);
   $('title').hidden = $('ladder').hidden = $('tour').hidden = screen !== 'start';
   moveArt('stage');
   $('brand').parentElement.hidden = screen === 'start';
@@ -171,12 +174,12 @@ function show(screen) {
 }
 
 const isRoom = () => table?.kind === 'room';
-const wholeNow = () => game.blitz ? BLITZ_SECONDS : isRoom() ? table.view.whole / 1000 : SECONDS;
-const titleNow = () => game.blitz ? 'Blitz' : game.day ? `Daily ${game.day}` : !table ? CATS[game.cat].name : table.kind === 'room' ? `Room ${table.code}` : 'Challenge';
+const wholeNow = () => game.blitz ? BLITZ_SECONDS : SECONDS;
+const titleNow = () => game.blitz ? 'Blitz' : game.day ? `Daily ${game.day}` : !table ? CATS[game.cat].name : 'Challenge';
 function paintScore() {
   const { screen } = game;
   $('status').className = game.blitz ? 'tally' : '';
-  $('status').innerHTML = screen === 'lobby' ? '' : isRoom() ? titleNow() : `${titleNow()}, <b>${totalOf(game.sales)}</b> points`;
+  $('status').innerHTML = screen === 'lobby' || isRoom() ? '' : `${titleNow()}, <b>${totalOf(game.sales)}</b> points`;
   $('frames').style.setProperty('--all', ROUNDS);
   $('frames').innerHTML = Array.from({ length: ROUNDS }, (_, i) => {
     const sale = game.sales[i];
@@ -444,7 +447,6 @@ function runChase() {
   const share = shareNow(), rest = { duration: game.left * 1000, fill: 'forwards' };
   chase.forEach(move => move.cancel());
   placeChase();
-  if (isRoom()) loom(share, game.left * 1000);
   chase = Calm.matches ? [] : [$('clock').firstElementChild.animate([lampsAt(share), lampsAt(0)], rest), $('chaser').animate([chaserAt(share), chaserAt(0)], rest)];
 }
 // Kegendong: squatch-nya balik badan sambil orangnya naik ke pundak, terus dua-duanya jalan keluar
@@ -578,7 +580,7 @@ async function settle(typed, last = false) {
 
 // Blitz: satu soal, semenit, sebanyak-banyaknya. Tiap jawaban dicek di belakang, jadi pemainnya bisa ngetik terus.
 // Isi shouts: { key, typed, checked, sale, hint, gone }. Yang belum punya sale atau hint berarti masih dicek
-const DROP_AFTER_MS = 650, TALLY_AFTER_MS = 120, TIME_UP_MS = 800;
+const MOST_SAID = 30, DROP_AFTER_MS = 650, TALLY_AFTER_MS = 120, TIME_UP_MS = 800;
 function shout(typed) {
   const round = game, same = text => text.toLowerCase() === typed.toLowerCase(), before = round.shouts.find(one => same(one.typed));
   $('guess').value = '';
@@ -586,7 +588,7 @@ function shout(typed) {
   if (before) return nudge(before);
   const one = { key: ++guesses, typed };
   round.shouts.unshift(one);
-  one.checked = ask('guess', { id: round.ids[0], typed, blitz: true }).catch(failed => {
+  one.checked = ask('guess', { id: round.ids[0], typed, blitz: true, said: round.shouts.flatMap(({ sale }) => sale ? [sale.name] : []).slice(0, MOST_SAID) }).catch(failed => {
     console.warn('Guess not checked', failed);
     // Dilupain, biar bisa dicoba lagi
     Object.assign(one, { name: typed, typed: '' });
@@ -595,10 +597,10 @@ function shout(typed) {
   paintHaul();
 }
 function land(one, { sale, hint }) {
-  // Ejaannya beda tapi jawabannya sama
-  const twin = sale && game.shouts.find(other => other.sale?.name.toLowerCase() === sale.name.toLowerCase());
+  // Ejaannya beda atau katanya beda, tapi maksudnya sama
+  const ideaOf = ({ name, idea = name }) => idea.toLowerCase(), twin = sale && game.shouts.find(other => other.sale && ideaOf(other.sale) === ideaOf(sale));
   if (!sale || twin) {
-    one.hint = twin ? `You already said ${sale.name}.` : hint;
+    one.hint = twin ? `You already said ${twin.sale.said}.` : hint;
     if (!checking) $('hint').textContent = one.hint;
     if (twin) nudge(twin);
     // Dicoret dulu biar keliatan mana yang ditolak, baru ilang
@@ -745,6 +747,7 @@ function showEnd() {
   $('again').textContent = !game.day ? 'Play again' : canShare() ? 'Share result' : 'Copy result';
   $('change').textContent = game.day ? 'Play unlimited' : 'Change category';
   // Tantangan butuh tujuh jawaban yang udah disegel server
+  $('dare').textContent = 'Challenge a friend';
   $('dare').hidden = Boolean(table) || game.blitz || !game.sales.every(sale => sale.seal);
   $('ranks').innerHTML = '';
   if (table) paintRanks(table.view);
@@ -804,14 +807,14 @@ function pace(ms, spot, text, bigFrom = BIG_FROM) {
 
 // Satu layar buat empat keadaan sebelum main: bikin room, diajak, bikin tantangan, dan udah di dalem
 const DOORS = {
-  room: { label: 'Open a room', enter: () => takeSeat({ do: 'room' }), title: () => 'Play with friends', terms: () => 'Two to eight of you, each on your own phone. Pick the game and its rules once everybody is in.', art: () => Dots.show('squatch') },
+  room: { label: 'Open a room', enter: () => takeSeat({ do: 'room' }), title: () => 'Play with friends', terms: () => `Two to eight of you, each on your own phone. ${HOW}`, art: () => Dots.show('squatch') },
   guest: {
     label: 'Count me in', enter: () => takeSeat({ do: 'sit', code: table.code }), art: () => Dots.write(table.kind === 'dare' ? String(table.view.seats[0].total) : table.code),
     title: () => table.kind === 'dare' ? `${table.view.seats[0].name} got ${table.view.seats[0].total}. Beat that.` : `${hostOf(table.view)?.name ?? 'Nobody'} is in room ${table.code}`,
-    terms: () => table.kind === 'dare' ? 'The same seven questions, 25 seconds each. You only get one go.' : rulesLine(table.view.plan),
+    terms: () => table.kind === 'dare' ? 'The same seven questions, 25 seconds each. You only get one go.' : HOW,
   },
   dare: { label: 'Get the link', enter: () => makeDare(), title: () => 'Who is asking?', terms: () => 'Your friend gets the same seven questions and sees your name and your score.', art: () => Dots.write(String(totalOf(game.sales))) },
-  inside: { title: () => `Room ${table.code}`, terms: () => rulesLine(planNow()) },
+  inside: { title: () => table.code, terms: () => HOW },
   sent: { title: () => 'Now send it to a friend', terms: () => 'They get the same seven questions and one go at them. Open the link yourself to see who beat you. It works for six days.', art: () => Dots.write(String(totalOf(game.sales))) },
 };
 const hostOf = view => view.seats.find(seat => seat.host);
@@ -822,11 +825,13 @@ function showDoor(next = 'room', notice = '') {
   show('lobby');
   paintGround('all');
   const { label, title, terms, art } = DOORS[door], isInside = !label;
-  $('welcome').innerHTML = `<span>${safe(title())}</span>`;
+  // Kode room-nya dipasang kayak ubin, satu huruf satu
+  $('welcome').innerHTML = door === 'inside' ? [...title()].map(letter => `<i>${letter}</i>`).join('') : `<span>${safe(title())}</span>`;
+  $('welcome').className = door === 'inside' ? 'tiles' : '';
   $('terms').textContent = terms();
   $('sign').hidden = isInside;
   $('knock').hidden = door !== 'room';
-  $('picks').hidden = $('facts').hidden = $('begin').hidden = true;
+  $('picks').hidden = $('begin').hidden = true;
   $('invite').hidden = !isInside;
   $('invite').className = door === 'sent' ? '' : 'plain';
   $('invite').textContent = shareWord();
@@ -852,8 +857,8 @@ const REFUSED = { busy: 'Too many rooms were opened today. Try again tomorrow.',
 async function request(move) {
   if (starting) return null;
   starting = true;
-  $('notice').innerHTML = `<span class="busy">One moment${BUSY_DOTS}</span>`;
-  const { screen } = game;
+  const { screen } = game, spot = screen === 'end' ? 'copied' : 'notice';
+  $(spot).innerHTML = `<span class="busy">One moment${BUSY_DOTS}</span>`;
   let view;
   try {
     view = await ask('table', move);
@@ -865,12 +870,12 @@ async function request(move) {
   looks++;
   if (game.screen !== screen) return null;
   const refusal = view ? Object.keys(REFUSED).find(reason => view[reason]) : null;
-  $('notice').textContent = !view ? 'Could not get through. Check your connection and try again.' : refusal ? REFUSED[refusal] : '';
+  $(spot).textContent = !view ? 'Could not get through. Check your connection and try again.' : refusal ? REFUSED[refusal] : '';
   return view && !refusal ? view : null;
 }
 function setTable(view) {
   table?.wire?.abort();
-  table = { code: view.code, kind: view.kind, view, movedAt: performance.now(), asleep: false, back: 0, wire: null, live: false, retryAt: 0, arrival: 0, told: '' };
+  table = { code: view.code, kind: view.kind, view, movedAt: performance.now(), asleep: false, back: 0, wire: null, live: false, retryAt: 0, arrival: 0, told: '', heard: null, read: '' };
   setAddress(`?join=${view.code}`);
 }
 async function takeSeat(move) {
@@ -990,6 +995,7 @@ async function tellTyping() {
 function follow(view) {
   // Kabar yang telat dateng jangan ngebalikin giliran
   if (table.view.game === view.game && view.round < table.view.round) return lookIn(TURN_MS);
+  hearChat(view);
   const scene = ({ game, over, plan, seats }) => JSON.stringify([game, over, plan, seats.map(seat => [seat.name, seat.gone])]);
   if (scene(view) !== scene(table.view)) table.movedAt = performance.now();
   table.view = view;
@@ -1022,30 +1028,78 @@ function followRoom(view) {
   table.arrival ||= setTimeout(arrive, FINALE_MS);
 }
 
+function castLobby(view) {
+  const here = view.seats.filter(seat => !seat.gone);
+  const cast = here.map(seat => actor(seat, view.seats.indexOf(seat), { say: chatOf(view, view.seats.indexOf(seat)), foot: seat.host ? 'Host' : '' }));
+  // Tempat kosong buat yang belum dateng
+  setCast(here.length > 1 ? cast : [...cast, { key: 'empty', look: 'empty', html: `${shape(personOf(''))}<b>Your friend</b><span class="foot"></span>` }]);
+}
 function paintLobby(view) {
   // Host yang kelamaan mungkin udah nutup tab, jadi yang lain dikasih tombol mulai juga
-  const host = hostOf(view), isLate = performance.now() - table.movedAt > HOST_MS, canStart = host.you || isLate, here = view.seats.filter(seat => !seat.gone);
+  const host = hostOf(view), isLate = performance.now() - table.movedAt > HOST_MS, canStart = (host.you || isLate) && !view.startsIn, here = view.seats.filter(seat => !seat.gone);
   if (game.screen !== 'lobby' || door !== 'inside') {
     calmDown();
     showDoor('inside');
     table.line = '';
     table.plan = null;
-    $('picks').innerHTML = '';
   }
-  const cast = here.map(seat => actor(seat, view.seats.indexOf(seat), { foot: seat.host ? 'Host' : '' }));
-  // Tempat kosong buat yang belum dateng
-  setCast(here.length > 1 ? cast : [...cast, { key: 'empty', look: 'empty', html: `${shape(personOf(''))}<b>Your friend</b><span class="foot"></span>` }]);
-  $('picks').hidden = $('begin').hidden = !canStart || view.startsIn > 0;
-  if (canStart) paintRules();
-  $('facts').hidden = canStart;
-  $('facts').innerHTML = factsLine(planNow());
-  $('terms').textContent = rulesLine(planNow());
+  castLobby(view);
+  $('picks').hidden = false;
+  paintRules(canStart);
+  $('begin').hidden = !canStart;
   $('begin').disabled = here.length < 2;
-  if (view.startsIn) return pace(view.startsIn, 'notice', 'First question in', Infinity);
+  if (view.startsIn) return pace(view.startsIn, 'notice', 'It wakes up in', Infinity);
   const line = here.length < 2 ? 'You need at least one friend in here to start.' : host.you ? '' : isLate ? `${host.name} is taking a while. You can start too.` : `Waiting for ${host.name} to start.`;
   // Tulisan "Copied" jangan langsung ketimpa
   if (table.line !== line) $('notice').textContent = line;
   table.line = line;
+}
+
+// Obrolan. heard: kapan tiap pesan nyampe di sini, buat balon di atas orangnya. read: pesan terakhir yang udah diliat
+const BUBBLE_MS = 5000;
+let hushing = 0;
+function hearChat(view) {
+  const { kind, chat, seats } = view;
+  if (kind !== 'room' || !me(view)) return;
+  if (!table.heard) {
+    table.heard = new Map(chat.map(({ key }) => [key, -Infinity]));
+    table.read = chat.at(-1)?.key ?? '';
+  }
+  for (const { key } of chat) {
+    if (table.heard.has(key)) continue;
+    table.heard.set(key, performance.now());
+    clearTimeout(hushing);
+    hushing = setTimeout(recast, BUBBLE_MS);
+  }
+  if (!$('chat').hidden) table.read = chat.at(-1)?.key ?? '';
+  const isYours = ({ seat }) => Boolean(seats[seat]?.you), unread = chat.filter(line => line.key > table.read && !isYours(line)).length;
+  $('talk').innerHTML = `Chat${unread ? `<b aria-label="${unread} new">${unread}</b>` : ''}`;
+  setRows($('lines'), [...chat].reverse().map(line => ({ key: line.key, look: isYours(line) ? 'you' : '', html: `<b>${safe(line.name)}</b><span>${safe(line.text)}</span>` })));
+  $('quiet').hidden = chat.length > 0;
+}
+const chatOf = ({ chat }, key) => saved.quiet ? '' : safe(chat.findLast(({ key: line, seat }) => seat === key && performance.now() - table.heard.get(line) < BUBBLE_MS)?.text ?? '');
+function recast() {
+  if (!table || isSnatching) return;
+  if (game.screen === 'lobby') castLobby(table.view);
+  if (game.screen === 'play') castTurn(table.view);
+}
+function openChat(isOpen) {
+  $('chat').hidden = !isOpen;
+  $('talk').setAttribute('aria-expanded', isOpen);
+  if (!isOpen) return;
+  hearChat(table.view);
+  $('line').focus({ preventScroll: true });
+}
+function paintQuiet() { $('mute').textContent = saved.quiet ? 'Turn bubbles on' : 'Turn bubbles off'; }
+async function sendLine() {
+  const here = table, text = $('line').value.trim();
+  if (!text) return;
+  $('line').value = '';
+  await askTable({ do: 'chat', text }).catch(failed => {
+    console.warn('Line not sent', failed);
+    if (table === here && !$('line').value) $('line').value = text;
+  });
+  if (table === here && !here.live) look();
 }
 
 const rowsFor = (view, round) => [...view.rounds[round] ?? []].sort(byPrice).map(({ seat, said, price, taken }) => (
@@ -1070,18 +1124,33 @@ function writeGhosts() {
   }
   if (isSettled) clearInterval(haunting);
 }
-// Adegan di room: semua karakter berdiri sejajar, squatch-nya di belakang yang lagi dikejar dan makin lama makin gede
+// Adegan di room: semua orang ngelilingin api unggun, squatch-nya di belakang yang lagi dikejar dan makin lama makin gede
 const actor = (seat, key, { look = '', say = '', foot = '' } = {}) => ({
   key, look: `${seat.you ? 'you ' : ''}${look}`.trim(), html: `${say && `<span class="say"><span>${say}</span></span>`}${shape(personOf(seat.hunter))}<b>${seat.you ? 'You' : safe(seat.name)}</b><span class="foot">${foot}</span>`,
 });
-// Lebih dari segini namanya ga muat sejajar, jadi dibikin selang-seling dua baris
-const CROWD = 4;
-function setCast(actors) {
-  setRows($('cast'), actors);
-  $('scene').classList.toggle('crowd', actors.length > CROWD);
-  $('ring').style.setProperty('--all', actors.length);
-  [...$('cast').children].forEach((row, i) => row.style.setProperty('--at', (i + 0.5) / actors.length));
+// Tempat duduk di lingkaran, mulai dari kiri depan terus searah jarum jam. x dan y dari -1 sampe 1, y 1 berarti paling depan.
+// Depan persis dikosongin biar apinya keliatan
+function ringOf(count) {
+  if (count < 3) return [{ x: -0.72, y: 0.55 }, { x: 0.72, y: 0.55 }];
+  const angles = Array.from({ length: count }, (_, i) => 2 * Math.PI * (0.25 + (i + 0.5) / count));
+  // Yang di belakang lebih rapet, biar keliatan jauh dan ga ketutup yang di depannya
+  const down = angles.map(Math.sin), across = angles.map((angle, i) => Math.cos(angle) * (1 + 0.3 * down[i])), widest = Math.max(...across), top = Math.min(...down), low = Math.max(...down);
+  return angles.map((_, i) => ({ x: across[i] / widest, y: (down[i] - top) / (low - top) * 2 - 1 }));
 }
+// Lebih dari segini orangnya dikecilin biar ga dempetan
+const CROWD = 5;
+// Yang liat selalu duduk paling depan, urutan gilirannya tetep sama
+function setCast(actors, first = Math.max(0, actors.findIndex(({ look }) => look.startsWith('you'))), spots = ringOf(actors.length)) {
+  setRows($('cast'), actors);
+  $('scene').classList.toggle('crowd', actors.length >= CROWD);
+  [...$('cast').children].forEach((row, i) => {
+    const { x, y } = spots[(i - first + spots.length) % spots.length];
+    row.style.setProperty('--x', x);
+    row.style.setProperty('--y', y);
+    row.style.zIndex = depthOf(y);
+  });
+}
+const depthOf = y => Math.round(y * 50) + 100;
 const thinking = ({ wrong = [] }, key) => `${wrong.length ? `<s>${safe(wrong.at(-1))}</s> ` : ''}<u data-ghost="${key}"></u><span class="busy">${BUSY_DOTS}</span>`;
 
 // Mulai dari posisi yang lagi keliatan, jadi ga pernah loncat
@@ -1090,12 +1159,16 @@ function glide(item, goal, timing) {
   Object.assign(item.style, goal);
   return Calm.matches ? [] : [item.animate([from, goal], timing)];
 }
-const LEAN = 0.9, SMALLEST = 0.58, BIGGEST = 1.12, DARKEST = 0.85, SETTLE = { duration: 600, easing: 'cubic-bezier(.3,0,.2,1)' };
+const SMALLEST = 0.5, BIGGEST = 1.1, SETTLE = { duration: 600, easing: 'cubic-bezier(.3,0,.2,1)' };
 let looming = [], prey = null;
-// share: sisa waktunya, 1 berarti baru mulai. Layarnya ikut makin gelap
+// Yang berubah selama nunggu jawaban. calm: 1 berarti baru mulai, 0 berarti bisa disamber kapan aja
+const MOOD = [
+  ['looming', 'scale', calm => BIGGEST - (BIGGEST - SMALLEST) * calm], ['dusk', 'opacity', calm => 0.8 * (1 - calm)],
+  ['fire', 'scale', calm => 0.5 + 0.5 * calm], ['glow', 'opacity', calm => 0.25 + 0.75 * calm],
+];
 function loom(share, ms) {
-  const parts = [['looming', 'scale', left => SMALLEST + (BIGGEST - SMALLEST) * (1 - left)], ['dusk', 'opacity', left => DARKEST * (1 - left)]], before = looming;
-  looming = parts.flatMap(([id, part, at]) => {
+  const before = looming;
+  looming = MOOD.flatMap(([id, part, at]) => {
     const from = getComputedStyle($(id))[part];
     $(id).style[part] = at(share);
     if (Calm.matches || !ms) return [];
@@ -1105,23 +1178,27 @@ function loom(share, ms) {
 }
 function calmDown() {
   const before = looming;
-  looming = [...glide($('looming'), { scale: String(SMALLEST) }, SETTLE), ...glide($('dusk'), { opacity: '0' }, SETTLE)];
+  looming = MOOD.flatMap(([id, part, at]) => glide($(id), { [part]: String(at(1)) }, SETTLE));
   before.forEach(move => move.cancel());
   $('prowler').className = 'off';
   markLate(false);
   prey = null;
 }
-// Lompat ke belakang orang itu. Kalo lagi ngumpet, munculnya dari pinggir
+// Pindah ke belakang orang itu. Kalo lagi ngumpet, munculnya langsung dari gelap di belakangnya
 function prowl(key) {
-  const spot = $('cast').querySelector(`[data-key="${key}"]`)?.style.getPropertyValue('--at');
-  if (!spot || prey === `${key} ${spot}`) return;
-  if (prey === null) $('prowler').style.translate = '-20cqw';
-  prey = `${key} ${spot}`;
-  // Yang di pinggir digedein ke arah tengah, biar ga nutupin tulisan di sebelahnya
-  $('looming').style.setProperty('--lean', (spot - 0.5) * LEAN);
-  $('prowler').className = '';
-  glide($('prowler'), { translate: `${spot * 100}cqw` }, SETTLE);
-  if (!Calm.matches) $('monster').animate({ translate: ['0 0', '0 -14%', '0 0'] }, SETTLE);
+  const spot = $('cast').querySelector(`[data-key="${key}"]`)?.style, prowler = $('prowler');
+  if (!spot) return;
+  const [x, y] = ['--x', '--y'].map(part => spot.getPropertyValue(part));
+  if (prey === `${key} ${x} ${y}`) return;
+  const isHidden = prey === null;
+  prey = `${key} ${x} ${y}`;
+  prowler.style.setProperty('--x', x);
+  prowler.style.setProperty('--y', y);
+  prowler.style.zIndex = depthOf(y) - 1;
+  // Dibaca dulu biar tempatnya kepasang sebelum gerakannya nyala
+  if (isHidden) getComputedStyle(prowler).translate;
+  prowler.className = '';
+  if (!Calm.matches && !isHidden) $('monster').animate({ translate: ['0 0', '0 -14%', '0 0'] }, SETTLE);
 }
 // Nerkam, naikin orangnya ke pundak, terus jalan keluar layar. Jadi satu gerakan yang nyambung
 const POUNCE = 0.14;
@@ -1129,12 +1206,12 @@ async function snatch(key) {
   const row = $('cast').querySelector(`[data-key="${key}"]`), body = row?.querySelector('.beast');
   prowl(key);
   if (!body || Calm.matches) return;
-  const away = $('scene').clientWidth * 1.3, lift = $('monster').clientHeight * 0.5, side = $('monster').clientWidth * 0.06 - $('monster').clientHeight * getComputedStyle($('looming')).getPropertyValue('--lean') * 0.42, once = { duration: CARRY_MS, fill: 'forwards' };
+  const near = Number(getComputedStyle($('prowler')).scale), away = innerWidth, lift = $('monster').clientHeight * 0.5 * near, side = $('monster').clientWidth * 0.06 * near, once = { duration: CARRY_MS, fill: 'forwards' };
   const { scale } = getComputedStyle($('looming')), dash = 'cubic-bezier(.5,0,.9,.6)';
   row.classList.add('caught');
   const moves = [
     $('looming').animate([{ scale, easing: dash }, { scale: '1.35', offset: POUNCE, easing: 'ease-out' }, { scale: '1', offset: LIFTED }, { scale: '1' }], once),
-    $('prowler').animate([{ transform: 'none' }, { transform: 'none', offset: LIFTED, easing: STROLL }, { transform: `translateX(${away}px)` }], once),
+    $('prowler').animate([{ transform: 'none' }, { transform: 'none', offset: LIFTED, easing: STROLL }, { transform: `translateX(${away / near}px)` }], once),
     body.animate([{ translate: '0 0', rotate: '0deg' }, { translate: '0 0', rotate: '0deg', offset: POUNCE, easing: 'ease-out' }, { translate: `${side}px ${-lift}px`, rotate: '-78deg', offset: LIFTED, easing: STROLL }, { translate: `${away + side}px ${-lift}px`, rotate: '-78deg' }], once),
     $('scene').animate({ transform: ['none', 'translate(-7px,3px)', 'translate(6px,-2px)', 'translate(-3px,1px)', 'none'] }, { duration: 320, delay: CARRY_MS * POUNCE }),
   ];
@@ -1167,10 +1244,11 @@ function openTurns(view) {
 }
 function paintTurn(view) {
   if (isSnatching) return;
-  const moment = [view.round, view.startsIn > 0, view.held, view.over].join(' '), isFresh = view.round !== game.round;
+  const moment = [view.round, view.startsIn > 0, view.over].join(' '), isFresh = view.round !== game.round;
   if (moment !== game.moment) {
     game.moment = moment;
     game.round = view.round;
+    if (isFresh) $('hint').textContent = '';
     if (isFresh && caughtNow(view)) return showCatch(view);
     playMoment(view);
   }
@@ -1179,139 +1257,122 @@ function paintTurn(view) {
 async function showCatch(view) {
   const round = game, { last, seats } = view, one = seats[last.by];
   isSnatching = true;
-  setMine(false);
-  clearInterval(pacer);
-  $('time').hidden = true;
-  $('hint').textContent = $('burn').textContent = $('lone').textContent = $('note').textContent = '';
+  if (one.you) $('guess').value = '';
+  shutBid(false);
+  $('note').textContent = last.left ? `${last.left} ${last.left === 1 ? 'life' : 'lives'} left.` : one.you ? 'You are out. You can still heckle in the chat.' : `${one.name} is out.`;
   // Tingginya dikunci, biar panggungnya ga geser pas tulisannya jadi lebih pendek
   $('question').style.minHeight = `${$('question').offsetHeight}px`;
   bigLine(`The Squatch took ${nameOf(one)}`);
-  $('note').textContent = last.left ? `${last.left} ${last.left === 1 ? 'life' : 'lives'} left.` : one.you ? 'That was your last life.' : `${one.name} is out.`;
+  $('lone').textContent = last.forgot ? `Nobody even said ${last.forgot}.` : '';
   game.asked = '';
-  shutBid(true);
   await snatch(last.by);
   if (game !== round || game.screen !== 'play') return;
   isSnatching = false;
   paintTurn(table.view);
 }
 function playMoment(view) {
-  const { startsIn, last, seats, holder, held, over } = view, mine = isMine(view), upNext = nextUp(view);
-  if (over || startsIn) {
+  const { startsIn, last, seats, holder, over, starving } = view, mine = isMine(view), upNext = nextUp(view), [id] = view.ids;
+  if (over || !id) {
     calmDown();
-    shutBid(true);
-    if (over) return;
-    const who = nameOf(seats[holder]);
-    $('lone').textContent = last.isFresh ? `${last.forgot ? `Nobody even said ${last.forgot}. ` : ''}New question, ${who} first.` : `Same question. Now it is on ${who}.`;
-    return pace(startsIn, 'warn', 'Next in');
+    return shutBid(false);
   }
-  const [id] = view.ids;
-  if (id !== game.asked) {
+  const isNew = id !== game.asked;
+  if (isNew) {
     game.asked = id;
     $('question').style.minHeight = '';
     writeQuestion(byId[id]);
     saved.seen = [...saved.seen.filter(one => one !== id), id];
     save();
   }
-  game.left = view.left / 1000;
-  deadline = performance.now() + view.left;
-  $('time').hidden = view.risky !== null;
-  $('lone').textContent = mine ? 'It is right behind you.' : seats.some(seat => seat.you && seat.lives) ? `It is behind ${seats[holder].name}.${upNext?.you ? ' You are next.' : ''}` : `It is behind ${seats[holder].name}.`;
-  setMine(mine);
-  shutBid(!mine);
+  game.safeAt = performance.now() + startsIn + view.left;
+  const isIn = seats.some(seat => seat.you && seat.lives), whose = seats[holder].you ? 'It is right behind you.' : `It is behind ${seats[holder].name}.${isIn && upNext?.you ? ' You are next.' : ''}`;
+  $('lone').textContent = `${isNew && last.kind === 'passed' ? 'New question. ' : ''}${whose}${starving ? ' One catch and you are out now.' : ''}`;
+  $('guess').placeholder = mine ? 'Your answer' : 'Get one ready';
+  shutBid(mine);
   castTurn(view);
   prowl(holder);
-  runChase();
-  if (held || checking) for (const move of [...chase, ...looming]) move.pause();
+  loom(view.left / view.safe, startsIn + view.left);
   if (!mine || checking) return;
+  openChat(false);
   $('guess').focus({ preventScroll: true });
   if ($('guess').value) tellTyping();
 }
-const setMine = isMineNow => $('stage').classList.toggle('mine', isMineNow);
-// Kotaknya tetep kebuka pas bukan giliran sendiri, jadi bisa siap-siap ngetik dan keyboard HP-nya ga naik turun
-function shutBid(isShut) {
-  $('bid').hidden = !me(table.view).lives;
-  $('bid').querySelector('button').disabled = isShut;
+// Kotaknya selalu kebuka, jadi bisa siap-siap ngetik kapan aja dan keyboard HP-nya ga naik turun. Yang ganti cuma boleh ngirim atau belum
+function shutBid(isMineNow) {
+  $('stage').classList.toggle('mine', isMineNow);
+  $('bid').hidden = !me(table.view)?.lives;
 }
 const livesOf = ({ lives }, { rules }) => lives ? `<span class="lives" role="img" aria-label="${lives} ${lives === 1 ? 'life' : 'lives'}">${Array.from({ length: rules.lives }, (_, i) => `<i${i < lives ? ' class="on"' : ''}></i>`).join('')}</span>` : 'Out';
 function castTurn(view) {
-  const { seats, holder, last, said, startsIn } = view, latest = said[said.length - 1], isOpen = !startsIn && !view.over;
+  const { seats, holder, last, said, startsIn, over, bout } = view, isOpen = !startsIn && !over, players = seats.filter(seat => seat.lives !== null);
   setCast(seats.map((seat, key) => ({ seat, key })).filter(({ seat }) => seat.lives !== null).map(({ seat, key }) => {
-    const isHolder = isOpen && key === holder, isLatest = isOpen && last.kind === 'passed' && key === last.by;
+    const isHolder = isOpen && key === holder, isLatest = isOpen && last.kind === 'passed' && key === last.by, chat = chatOf(view, key);
     return actor(seat, key, {
       look: !seat.lives || seat.gone ? 'away' : caughtNow(view) && key === last.by ? 'away' : isHolder ? 'prey' : isLatest ? 'safe' : '', foot: seat.gone ? 'Left' : livesOf(seat, view),
-      say: isHolder ? seat.you ? '' : thinking(seat, key) : !isLatest ? '' : last.healed ? 'One life back' : safe(latest.said),
+      say: isHolder && !seat.you ? thinking(seat, key) : chat || (!isLatest ? '' : last.healed ? 'One life back' : `${shape(beastOf(last.price))}${safe(last.said)}`),
     });
   }));
   hearGhosts(view);
-  setRows($('haul'), said.map((one, i) => ({ key: `${view.bout} ${i}`, look: one.price === 100 ? 'sold rare' : 'sold', html: `${shape(beastOf(one.price))}<b>${safe(one.said)}</b>` })).reverse());
+  $('status').innerHTML = `Question ${bout + 1}, ${players.filter(seat => seat.lives && !seat.gone).length} left`;
+  setRows($('haul'), said.map((one, i) => ({ key: `${bout} ${i}`, look: one.price === 100 ? 'sold rare' : 'sold', html: `${shape(beastOf(one.price))}<b>${safe(one.said)}</b>` })).reverse());
 }
-function tickTurn() {
-  const { view } = table;
-  if (view.startsIn || view.over || isSnatching) return;
-  if (!checking && !view.held) game.left = Math.max(0, (deadline - performance.now()) / 1000);
-  markLate(view.risky === null ? game.left <= Math.min(CLOSE, view.whole / 5000) : view.whole / 1000 - game.left >= view.risky / 1000);
-  $('seconds').textContent = Math.ceil(game.left);
-  const typed = $('guess').value.trim();
-  if (!game.left && view.risky === null && isMine(view) && typed && !checking && game.tried !== typed) sayTurn(typed);
-}
+const tickTurn = () => { if (!table.view.over && !isSnatching && prey !== null) markLate(performance.now() >= game.safeAt); };
 async function sayTurn(typed) {
-  if (!isMine(table.view)) return;
-  const round = game, turn = ++guesses, spot = game.round;
+  if (!isMine(table.view)) {
+    $('hint').textContent = 'Not yet. Keep it in there until it is behind you.';
+    return;
+  }
+  const round = game, spot = game.round;
   checking = true;
-  game.tried = typed;
-  for (const move of [...chase, ...looming]) move.pause();
-  $('burn').textContent = '';
-  busyLine('Checking');
-  const verdict = await askTable({ do: 'guess', game: game.number, round: game.round, typed }).catch(failed => {
+  $('bid').classList.add('sent');
+  const verdict = await askTable({ do: 'guess', game: game.number, round: spot, typed }).catch(failed => {
     console.warn('Guess not checked', failed);
-    return { hint: 'Could not check that. Submit it again.' };
+    return { hint: 'Could not send that. Try again.', isLost: true };
   });
+  $('bid').classList.remove('sent');
   if (game !== round) return;
   checking = false;
-  game.moment = '';
-  $('hint').textContent = verdict.hint ?? '';
+  const isUntouched = $('guess').value.trim() === typed;
   if (verdict.sale) {
-    $('guess').value = '';
+    // Yang diketik sambil nunggu itu buat giliran berikutnya
+    if (isUntouched) $('guess').value = '';
     saved.spotted[PRICES.indexOf(verdict.sale.price)]++;
     save();
-  } else if (verdict.hint) {
-    verdict.roast?.then(line => { if (line && turn === guesses && game === round) $('burn').textContent = line; });
-    $('guess').select();
+  } else if (verdict.hint && table.view.round === spot) {
+    $('hint').textContent = verdict.hint;
+    // Langsung dikosongin, biar bisa langsung nyoba yang lain
+    if (isUntouched && !verdict.isLost) $('guess').value = '';
     $('bid').classList.remove('shake');
     requestAnimationFrame(() => $('bid').classList.add('shake'));
   }
-  // Kalo bener tapi kabar pindahnya belum dateng, tunggu itu aja biar kotaknya ga kebuka lagi sekejap
   if (!table.live) look();
-  else if (!verdict.sale || table.view.round !== spot) follow(table.view);
 }
 
 // Aturan yang bisa dipilih host
 const CHOICES = {
-  cat: { label: 'Category', say: id => CATS[id].name },
-  fuse: { label: 'Time to answer', say: pick => pick ? `${pick} seconds` : 'Nobody knows' },
+  cat: { label: 'Questions', say: id => CATS[id].name },
   lives: { label: 'Lives each', say: String },
-  misses: { label: 'New question after', say: pick => `${pick} ${pick === 1 ? 'catch' : 'catches'}` },
-  rare: { label: 'A Squatch answer', say: pick => pick === 'life' ? 'Wins a life back' : 'Wins nothing' },
+  rare: { label: 'A Squatch answer', say: pick => pick === 'life' ? 'Wins a life' : 'Wins nothing' },
 };
+const HOW = 'Name something and the Squatch moves on to the next one. The rarer the answers, the sooner it grabs somebody.';
 // Yang ngatur liat pilihannya sendiri langsung, yang lain nunggu kabar dari server
 const planNow = () => table.plan ?? table.view.plan;
-const rulesLine = ({ fuse, misses }) => `One question, taking turns. ${fuse ? `You get ${fuse} seconds` : 'Nobody knows when it will pounce'}. ${misses === 1 ? 'Get caught and you lose a life.' : 'Get caught and the next player inherits it.'}`;
-// Buat yang ga bisa ngatur, pilihannya ditulis aja
-const factsLine = plan => Object.entries(CHOICES).map(([name, { label, say }]) => `<span>${label} <b>${say(plan[name])}</b></span>`).join('');
-function setRule(name, pick) {
+function setRule(name, step) {
+  const { picks } = RULES[name], pick = picks[(picks.indexOf(planNow()[name]) + step + picks.length) % picks.length];
   table.plan = { ...planNow(), [name]: pick };
-  paintRules();
-  $('terms').textContent = rulesLine(table.plan);
+  paintRules(true);
   askTable({ do: 'plan', rules: table.plan }).catch(failed => console.warn('Rules not shown to the others', failed));
 }
-function paintRules() {
-  const plan = planNow(), shown = Object.values(plan).join(' ');
-  if ($('picks').shown === shown && $('picks').innerHTML) return;
-  $('picks').shown = shown;
-  const held = document.activeElement.name;
-  $('picks').innerHTML = Object.entries(CHOICES).map(([name, { label, say }]) =>
-    `<label>${label}<select name="${name}">${RULES[name].picks.map(pick => `<option value="${pick}"${pick === plan[name] ? ' selected' : ''}>${say(pick)}</option>`).join('')}</select></label>`).join('');
-  if (held) $('picks').querySelector(`[name="${held}"]`)?.focus({ preventScroll: true });
+// Buat yang ga bisa ngatur, panahnya ga ada
+function paintRules(canSet) {
+  const plan = planNow();
+  if (!$('picks').children.length) $('picks').innerHTML = Object.entries(CHOICES).map(([name, { label }]) =>
+    `<div data-rule="${name}" role="group" aria-label="${label}"><small>${label}</small><button type="button" data-step="-1" aria-label="Previous"></button><b aria-live="polite"></b><button type="button" data-step="1" aria-label="Next"></button></div>`).join('');
+  for (const tile of $('picks').children) {
+    const { rule } = tile.dataset;
+    tile.querySelector('b').textContent = CHOICES[rule].say(plan[rule]);
+    for (const button of tile.querySelectorAll('button')) button.hidden = !canSet;
+  }
 }
 async function arrive() {
   const round = game;
@@ -1349,7 +1410,10 @@ function paintRanks(view) {
   const isDare = view.kind === 'dare', tried = view.seats.length - 1;
   $('total').textContent = isDare ? dareHeadline(view) : roomHeadline(view);
   $('best').textContent = `${isDare && me(view) === view.seats[0] ? tried ? `${tried} ${tried === 1 ? 'friend' : 'friends'} took it on. ` : 'Nobody has tried it yet. ' : ''}Open a question to see what everyone said.`;
-  $('again').textContent = isDare ? shareWord() : 'Back to the room';
+  const canRepeat = !isDare && view.seats.filter(seat => !seat.gone).length > 1;
+  $('again').textContent = isDare ? shareWord() : canRepeat ? 'Play again' : 'Back to the room';
+  $('dare').hidden = !canRepeat;
+  $('dare').textContent = 'Back to the room';
   $('change').textContent = isDare ? 'Play unlimited' : 'Leave';
   if (!isDare) return paintPodium(view);
   const most = Math.max(...view.seats.map(seat => seat.total)), isFirst = seat => Boolean(most) && seat.total === most;
@@ -1358,12 +1422,12 @@ function paintRanks(view) {
   })));
   $('end').style.setProperty('--all', view.seats.length);
 }
-// Juaranya di tengah, sisanya gantian di kanan kirinya
+// Juaranya paling depan deket api, sisanya di belakang
 function paintPodium(view) {
-  const ranked = view.seats.map((seat, key) => ({ seat, key })).filter(({ seat }) => seat.lives !== null).sort(byStanding), line = [];
-  ranked.forEach((one, i) => { if (i % 2) line.push(one); else line.unshift(one); });
+  const [first, ...rest] = view.seats.map((seat, key) => ({ seat, key })).filter(({ seat }) => seat.lives !== null).sort(byStanding);
+  const spots = [{ x: 0, y: 1 }, ...rest.map((_, i) => rest.length === 1 ? { x: 0.75, y: -0.3 } : { x: 2 * i / (rest.length - 1) - 1, y: -0.6 })];
   calmDown();
-  setCast(line.map(({ seat, key }) => actor(seat, key, { look: seat.out < 0 ? 'first' : 'lost', foot: seat.out < 0 ? 'Still here' : `Out ${ORDINALS[seat.out]}` })));
+  setCast([first, ...rest].map(({ seat, key }) => actor(seat, key, { say: chatOf(view, key), look: seat.out < 0 ? 'first' : 'lost', foot: seat.out < 0 ? 'Still here' : `Out ${ORDINALS[seat.out]}` })), 0, spots);
 }
 
 // Bagian bawah halaman depan. Gambarnya cuma satu, dipindah ke bagian yang lagi di tengah layar.
@@ -1405,8 +1469,14 @@ function followScroll() {
 addEventListener('scroll', followScroll, { passive: true });
 addEventListener('resize', followScroll);
 // Di iPhone keyboard ga ngecilin halaman, jadi tinggi yang beneran keliatan diukur sendiri
-const measureSeen = () => $('stage').style.setProperty('--seen', `${visualViewport.height}px`);
-visualViewport.addEventListener('resize', measureSeen);
+const TIGHT_BELOW = 520;
+// --above: seberapa jauh iPhone ngegeser halamannya biar kotak ketiknya keliatan
+function measureSeen() {
+  document.documentElement.style.setProperty('--seen', `${visualViewport.height}px`);
+  document.documentElement.style.setProperty('--above', `${visualViewport.offsetTop}px`);
+  document.documentElement.classList.toggle('tight', visualViewport.height < TIGHT_BELOW);
+}
+for (const change of ['resize', 'scroll']) visualViewport.addEventListener(change, measureSeen);
 measureSeen();
 
 function paintTour() {
@@ -1561,12 +1631,17 @@ $('knock').addEventListener('submit', e => {
   if (code) openInvite(code);
 });
 $('begin').addEventListener('click', begin);
-$('picks').addEventListener('change', e => setRule(e.target.name, RULES[e.target.name].picks.find(pick => String(pick) === e.target.value)));
+$('picks').addEventListener('click', e => { if (e.target.dataset.step) setRule(e.target.closest('[data-rule]').dataset.rule, Number(e.target.dataset.step)); });
+$('talk').addEventListener('click', () => openChat($('chat').hidden));
+$('hush').addEventListener('click', () => { openChat(false); $('talk').focus({ preventScroll: true }); });
+$('shout').addEventListener('submit', e => { e.preventDefault(); sendLine(); });
+$('mute').addEventListener('click', () => { saved.quiet = !saved.quiet; save(); paintQuiet(); recast(); });
+paintQuiet();
 $('invite').addEventListener('click', invite);
-$('dare').addEventListener('click', () => showDoor('dare'));
+$('dare').addEventListener('click', () => table ? afterTable() : showDoor('dare'));
 $('daily').addEventListener('click', startDaily);
 $('later').addEventListener('click', startDaily);
-$('again').addEventListener('click', () => table ? afterTable() : game.day ? copyResult() : startGame(game.cat, game.blitz));
+$('again').addEventListener('click', () => isRoom() && !$('dare').hidden ? begin() : table ? afterTable() : game.day ? copyResult() : startGame(game.cat, game.blitz));
 $('change').addEventListener('click', goHome);
 addEventListener('popstate', () => { if (game.screen !== 'start') goHome(); });
 // Keluar di tengah game butuh dua ketukan, biar ga kepencet

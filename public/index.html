@@ -26,9 +26,9 @@
 <body>
 <noscript><p id="noscript">Squatch needs JavaScript to run. Turn it on and reload the page.</p></noscript>
 <main>
-<header><button id="brand">Squatch</button><span id="status"></span></header>
+<header><button id="brand">Squatch</button><span id="status"></span><button type="button" id="talk" class="plain" aria-expanded="false" aria-controls="chat" hidden></button></header>
 <div id="stage"><h1 id="title" aria-label="Squatch"></h1><div id="art"><div id="dial" aria-hidden="true" hidden><svg viewBox="0 0 400 204"><path class="rim" d="M8 200a192 192 0 0 1 384 0M18 200a182 182 0 0 1 364 0M150 200a50 50 0 0 1 100 0M0 200h400"/><g class="ray"><path d="M138.0 200.0L88.0 200.0"/><path d="M146.3 169.0L103.0 144.0"/><path d="M169.0 146.3L144.0 103.0"/><path d="M200.0 138.0L200.0 88.0"/><path d="M231.0 146.3L256.0 103.0"/><path d="M253.7 169.0L297.0 144.0"/><path d="M262.0 200.0L312.0 200.0"/></g></svg><ol></ol><i id="needle"></i><b></b></div></div>
-<div id="scene" hidden><div id="woods" aria-hidden="true"><canvas id="fullmoon"></canvas><canvas id="forest"></canvas><i></i><i></i><i></i></div><div id="ring"><b id="count" aria-hidden="true"></b><div id="prowler" aria-hidden="true"><div id="looming"><canvas id="monster"></canvas></div></div><ol id="cast" aria-label="Players"></ol></div></div>
+<div id="scene" hidden><div id="woods" aria-hidden="true"><canvas id="fullmoon"></canvas><canvas id="forest"></canvas><i></i><i></i><i></i></div><div id="ring"><b id="count" aria-hidden="true"></b><div id="glow" aria-hidden="true"></div><div id="hearth" aria-hidden="true"><div id="fire"><canvas id="flame1"></canvas><canvas id="flame2"></canvas><canvas id="flame3"></canvas></div></div><div id="prowler" aria-hidden="true"><div id="looming"><canvas id="monster"></canvas></div></div><ol id="cast" aria-label="Players"></ol></div></div>
 <section id="start"><div id="pitch"><h2>Everyone says pigeon.</h2>
 <p class="lead">Seven questions, 25 seconds each, loads of right answers. The rarer yours is, the rarer the creature you spot.</p>
 <div id="today"><button id="daily"></button><p id="deal" role="status"></p><div class="row"><button id="friends" class="plain" hidden>Play with friends</button><button id="dress" class="plain"></button></div></div></div>
@@ -37,13 +37,15 @@
 <section id="lobby" hidden><h2 id="welcome" tabindex="-1" aria-level="1"></h2><p class="lead" id="terms"></p>
 <form id="sign"><input id="nick" aria-label="Your name" placeholder="Your name" enterkeyhint="go" autocomplete="nickname" spellcheck="false" maxlength="16"><button id="enter"></button><div class="squad"></div></form>
 <form id="knock"><input id="code" aria-label="Room code" placeholder="Got a room code?" enterkeyhint="go" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5"><button>Find it</button></form>
-<div id="picks" role="group" aria-label="Rules" hidden></div><p id="facts" hidden></p>
-<div class="row"><button id="begin">Start</button><button id="invite"></button></div><p id="notice" role="status"></p></section>
+<div id="picks" role="group" aria-label="Rules" hidden></div>
+<div class="row"><button id="begin">Wake the Squatch</button><button id="invite"></button></div><p id="notice" role="status"></p></section>
 <section id="play" hidden><div id="time" aria-hidden="true"><i id="hunter" class="beast"></i><div id="clock"><i></i><b id="chaser" class="beast"></b></div><span id="seconds"></span></div><h2 id="question" aria-level="1"></h2><p id="note"></p>
 <form id="bid"><input id="guess" aria-label="Your answer" aria-describedby="question note" placeholder="Your answer" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button>Submit</button></form>
 <p id="hint" role="status"></p><p id="warn" class="heard" role="status"></p><p id="lone" role="status"></p><button type="button" id="skip"></button><ol id="haul" aria-label="Your answers"></ol><p id="burn" class="burn" role="status"></p></section>
 <section id="result" hidden><div aria-live="polite"><h2 id="answer" aria-level="1"></h2><p id="fixed"></p><p class="show" id="beast"></p><p class="show" id="price"></p><p id="quip"></p></div><button id="next">Next question</button></section>
 <section id="end" hidden><h2 id="total" tabindex="-1" aria-level="1"></h2><p id="best"></p><div class="row"><button id="again">Play again</button><button id="dare" class="plain" hidden>Challenge a friend</button><button id="change" class="plain">Change category</button></div><p id="copied" role="status"></p><ol id="ranks" class="board" aria-label="Final scores"></ol><ol id="catalogue"></ol></section></div>
+<aside id="chat" aria-label="Chat" hidden><button type="button" id="hush" class="plain">Close chat</button><p id="quiet">Nobody has said anything yet.</p><ol id="lines" role="log"></ol>
+<form id="shout"><input id="line" aria-label="Your message" placeholder="Say something" enterkeyhint="send" autocomplete="off" maxlength="80"><button>Send</button></form><button type="button" id="mute" class="plain"></button></aside>
 <ol id="ladder" aria-label="Creatures, from common to rare"></ol>
 <div id="frames" hidden></div>
 </main>

@@ -2,14 +2,15 @@
 import { pickOf, readTyped, receive, redis, referee, reply, sealOf } from './_shared.mjs';
 import { makeJudge } from './_judge.mjs';
 import { roastAfter } from './_roast.mjs';
+import { ideaFor, ideaOf } from './_twin.mjs';
 
 // Di Blitz orang bisa ngirim puluhan jawaban semenit
-const PER_MINUTE = 240;
+const PER_MINUTE = 240, MOST_SAID = 30;
 
 export async function POST(request) {
   const { refusal, caller, sent } = await receive(request, PER_MINUTE);
   if (refusal) return refusal;
-  const { id, last, blitz } = sent ?? {};
+  const { id, last, blitz, said = [] } = sent ?? {};
   if (!Object.hasOwn(referee.byId, id)) return new Response(null, { status: 400 });
   // Jangan sampe soal Daily bisa dicoba dulu di sini
   if (referee.isSoon(id)) return new Response(null, { status: 403 });
@@ -25,7 +26,10 @@ export async function POST(request) {
   if (picks.length) judge.chores.push(redis(picks).catch(failed => console.warn('Answer not counted', failed.message)));
   if (blitz === true) {
     // Soalnya masih jalan, jadi contoh jawabannya ditahan sampe permintaan terakhir. Ledekannya ga sempet kebaca, ga usah dibikin
-    if (verdict.sale && last !== true) verdict.sale = { name: verdict.sale.name, said: verdict.sale.said, price: verdict.sale.price };
+    if (verdict.sale && last !== true) {
+      const { name, said: words, price } = verdict.sale, before = Array.isArray(said) ? said.slice(0, MOST_SAID).flatMap(one => readTyped(one) || []) : [];
+      verdict.sale = { name, said: words, price, idea: await ideaFor(await referee.load(id), name, before.map(one => ({ name: one, idea: ideaOf(id, one) }))) };
+    }
     return reply(verdict, null, judge.chores);
   }
   if (verdict.sale) verdict.sale.seal = sealOf(id, verdict.sale);

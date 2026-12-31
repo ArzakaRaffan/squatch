@@ -23,8 +23,8 @@ function viewDare(table, player) {
   };
 }
 function viewLobby(table, player) {
-  const { kind, code, game, plan, seats } = table, me = seatOf(table, player);
-  return { kind, code, cat: plan.cat, game, plan, over: false, ids: [], mine: [], startsIn: 0, seats: seats.map(seat => ({ name: seat.name, hunter: seat.hunter, you: seat === me, host: seat === hostOf(table), gone: false })) };
+  const { kind, code, game, plan, chat, seats } = table, me = seatOf(table, player);
+  return { kind, code, cat: plan.cat, game, plan, chat: me ? chat : [], over: false, ids: [], mine: [], startsIn: 0, seats: seats.map(seat => ({ name: seat.name, hunter: seat.hunter, you: seat === me, host: seat === hostOf(table), gone: false })) };
 }
 
 export function viewOf(table, player) {
