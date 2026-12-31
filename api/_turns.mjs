@@ -4,7 +4,7 @@ import { randomInt } from 'node:crypto';
 import { drawWide, pickOf, redis, referee, reply } from './_shared.mjs';
 import { makeJudge } from './_judge.mjs';
 import { hostOf, present, readTable, seatOf, spotOf, stir } from './_table.mjs';
-import { ideaFor } from './_twin.mjs';
+import { PATIENCE_MS, ideaFor, ideaOf } from './_twin.mjs';
 
 // Satu sumbu buat satu soal, panjangnya diacak di antara dua angka ini. Sisanya nyambung ke orang berikutnya, ga diulang
 const SHORTEST_MS = 10000, LONGEST_MS = 30000;
@@ -146,7 +146,9 @@ async function secondLook({ code, game, player, at, id, typed, judge }) {
 
 // Jawabannya bener. Kalo belum ada yang nyebut, squatch-nya pindah
 async function take(table, player, id, { name, said, price }) {
-  const { turn, rules } = table, idea = await ideaFor(await referee.load(id), name, turn.said), twin = turn.said.find(one => one.idea === idea);
+  // Kalo waktunya mepet jangan nunggu AI, nanti yang udah bener malah keburu ketangkep
+  const { turn, rules } = table, isRushed = turn.endsAt - Date.now() < PATIENCE_MS;
+  const idea = isRushed ? ideaOf(id, name) : await ideaFor(await referee.load(id), name, turn.said), twin = turn.said.find(one => one.idea === idea);
   if (twin) {
     await noteWrong(table, player, said);
     return reply({ hint: `${twin.by === player ? 'You' : table.seats.find(seat => seat.player === twin.by).name} already said ${twin.said}.` }, null, []);

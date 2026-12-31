@@ -6,7 +6,8 @@ import { today } from './_shared.mjs';
 
 const groups = JSON.parse(readFileSync(new URL('../groups.json', import.meta.url), 'utf8'));
 // Kalo yang pertama selama ini belum jawab, perusahaan lain ditanya juga. Yang nyampe duluan yang dipake
-const SECOND_MS = 900, PATIENCE_MS = 2000;
+const SECOND_MS = 900;
+export const PATIENCE_MS = 2000;
 // Nama yang udah dikelompokin: segini yang pertama di tiap soal yang ada di groups.json
 const SORTED = 130;
 // Biar kunci AI-nya ga abis di sini doang
